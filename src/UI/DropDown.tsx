@@ -6,7 +6,8 @@ interface DropDownProps<T> {
   selected: T;
   options: T[];
   onSelect: (option: T) => void;
-  className: string;
+  className?: string;
+  disabled?: boolean;
 }
 
 export function Dropdown<T>({
@@ -14,6 +15,7 @@ export function Dropdown<T>({
   selected,
   onSelect,
   className,
+  disabled,
 }: DropDownProps<T>) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -21,8 +23,9 @@ export function Dropdown<T>({
     <div className={`relative inline-block text-left w-full`}>
       <button
       type="button"
+      disabled={disabled}
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center justify-between w-40 px-4 py-2 text-sm font-medium bg-white border rounded-md shadow-sm hover:bg-gray-50 focus:outline-none ${className}`}
+        className={`flex items-center justify-between w-40 px-4 py-2 text-sm font-medium ${disabled ? "bg-gray-50 opacity-70" : "bg-white"} border rounded-md shadow-sm hover:bg-gray-50 focus:outline-none ${className}`}
       >
         {String(selected)}
         <ChevronDown className="w-4 h-4 ml-2" />
@@ -30,7 +33,7 @@ export function Dropdown<T>({
 
       {isOpen && (
         <div
-          className="absolute right-0 z-10 w-40 mt-2 origin-top-right bg-white 
+          className="absolute right-0 z-10 w-40 mt-2 origin-top-right bg-[var(--primaryBackground)] 
                       border rounded-md shadow-lg"
         >
           <div className="py-1">
@@ -41,7 +44,7 @@ export function Dropdown<T>({
                     onSelect(option)
                     setIsOpen(false)
                 }}
-                className="block w-full px-4 py-2 text-sm text-left text-gray-700 
+                className="block w-full px-4 py-2 text-sm text-left text-[var(--primaryText)] 
                           hover:bg-gray-100 hover:text-gray-900"
               >
                 {option as string}

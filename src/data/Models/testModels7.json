@@ -1,0 +1,56 @@
+[
+  {
+    "name": "UserAccount",
+    "properties": [
+      { "name": "accountId", "type": "String", "required": true, "unique": true },
+      { "name": "email", "type": "String", "required": true, "unique": true },
+      { "name": "subscriptionPlan", "type": "String", "enum": ["basic", "standard", "premium"], "default": "basic" },
+      { "name": "isActive", "type": "Boolean", "default": true }
+    ],
+    "options": { "timestamps": true }
+  },
+  {
+    "name": "Content",
+    "properties": [
+      { "name": "title", "type": "String", "required": true },
+      { "name": "contentType", "type": "String", "enum": ["movie", "series", "album", "podcast"], "required": true },
+      { "name": "genre", "type": "String", "isArray": true },
+      { "name": "releaseDate", "type": "Date" },
+      { "name": "durationMinutes", "type": "Number", "min": 1 },
+      { "name": "rating", "type": "Number", "min": 1, "max": 5 },
+      { "name": "maturityRating", "type": "String", "enum": ["G", "PG", "PG-13", "R", "NC-17", "E", "T"] }
+    ],
+    "options": { "timestamps": true }
+  },
+  {
+    "name": "Episode",
+    "properties": [
+      { "name": "seriesId", "type": "Reference", "reference": "Content", "required": true },
+      { "name": "seasonNumber", "type": "Number", "required": true, "min": 1 },
+      { "name": "episodeNumber", "type": "Number", "required": true, "min": 1 },
+      { "name": "title", "type": "String", "required": true },
+      { "name": "airDate", "type": "Date" }
+    ],
+    "options": { "timestamps": true }
+  },
+  {
+    "name": "PlaybackHistory",
+    "properties": [
+      { "name": "accountId", "type": "Reference", "reference": "UserAccount", "required": true },
+      { "name": "contentId", "type": "Reference", "reference": "Content", "required": true },
+      { "name": "lastPlayedPositionSeconds", "type": "Number", "default": 0, "min": 0 },
+      { "name": "isCompleted", "type": "Boolean", "default": false },
+      { "name": "deviceType", "type": "String", "enum": ["mobile", "web", "tv", "console"] }
+    ],
+    "options": { "timestamps": true }
+  },
+  {
+    "name": "Watchlist",
+    "properties": [
+      { "name": "accountId", "type": "Reference", "reference": "UserAccount", "required": true },
+      { "name": "contentId", "type": "Reference", "reference": "Content", "required": true },
+      { "name": "priority", "type": "Number", "default": 0, "min": 0 }
+    ],
+    "options": { "timestamps": true }
+  }
+]

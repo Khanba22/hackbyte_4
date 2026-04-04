@@ -1,0 +1,77 @@
+Shri Ramdeobaba College of Engineering & Management, Nagpur.
+Department of Computer Science & Engineering
+
+Session: 2025-26
+Semester: VIII Semester
+
+Section:
+Group Number:
+Group Members:
+Roll. No.	Name of Students
+		
+		
+
+PROJECT SYNOPSIS
+
+Project Title:
+AI-Powered No-Code Backend Builder Platform
+
+
+Problem Definition:
+Traditional backend development requires extensive programming expertise and significant time investment, making it challenging for small teams and non-technical users to rapidly develop and deploy backend systems. The complexity of managing database schemas, API endpoints, services, and their interdependencies creates barriers to entry. There is a need for an intelligent platform that simplifies backend development through visual design and automated code generation.
+
+
+Project Objectives:
+1. To develop a visual interface for designing database schemas and backend architecture without coding.
+
+2. To implement an AI-powered code generation system that produces production-ready code for multiple programming languages.
+
+3. To create a dependency management system that maintains code consistency across the generated codebase.
+
+4. To support multiple database types and cloud storage providers with automatic configuration.
+
+5. To enable users to export complete, deployable backend applications with proper structure and documentation.
+
+
+Proposed Methodology:
+1. Develop a web-based visual design interface using React and Next.js for creating database models and backend entities.
+
+2. Implement AI integration using Google Gemini for natural language processing and intelligent code generation.
+
+3. Build a code generation engine that converts visual designs into production-ready code for Node.js and Python runtimes.
+
+4. Create a project management system with user authentication, project storage, and export functionality.
+
+5. Implement testing and validation mechanisms to ensure generated code quality and functionality.
+
+
+Technology to be used:
+- Frontend: Next.js, React, TypeScript, Tailwind CSS
+- Backend: Node.js, MongoDB, Express.js
+- AI: Google Gemini AI
+- Database: MongoDB, PostgreSQL, MySQL, SQLite
+- Cloud Services: AWS S3, Google Cloud Storage, Azure
+- Development Tools: TypeScript, Git
+
+
+Functional Specifications [Deliverables]:
+1. User authentication and project management system
+
+2. Visual database schema designer with drag-and-drop interface
+
+3. Backend entity designer for services, endpoints, and middleware
+
+4. AI-powered code generation engine supporting Node.js and Python
+
+5. Multi-database support with automatic schema generation
+
+6. Code export functionality with complete project structure
+
+7. Configuration management for authentication, storage, and deployment settings
+
+
+Approved by,
+
+<name of project guide>
+Project Guide
+

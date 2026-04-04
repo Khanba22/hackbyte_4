@@ -1,0 +1,552 @@
+{
+  "services": [
+    {
+      "id": "auth-service",
+      "enabled": {
+        "condition": "metadata.authentication === true"
+      },
+      "entity": {
+        "id": "auth-service",
+        "serviceName": "AuthenticationService",
+        "description": "Handles user authentication, authorization, and JWT token management",
+        "dataMembers": {
+          "jwtSecret": "string",
+          "tokenExpiry": "number",
+          "refreshTokenExpiry": "number"
+        },
+        "serviceFunctions": [
+          {
+            "id": "hash-password-fn",
+            "functionName": "hashPassword",
+            "description": "Hashes a password using bcrypt with salt rounds",
+            "inputParameters": [
+              {
+                "parameterName": "password",
+                "parameterType": "string",
+                "required": true,
+                "description": "Plain text password to hash"
+              }
+            ],
+            "output": {
+              "parameterName": "hashedPassword",
+              "parameterType": "string",
+              "required": true,
+              "description": "Hashed password"
+            },
+            "implementationSteps": [
+              "Import bcrypt library",
+              "Generate salt rounds (10 rounds)",
+              "Hash password with salt",
+              "Return hashed password"
+            ],
+            "attachmentTypes": ["service"],
+            "sdkUsed": ["bcrypt"],
+            "servicesNeeded": ["auth-service"],
+            "externalFunctionsNeeded": [],
+            "isAsync": true,
+            "ui": {
+              "isExpanded": false,
+              "theme": "#6366f1"
+            }
+          }
+        ],
+        "functionIds": ["hash-password-fn"],
+        "dependencies": {
+          "packages": ["jsonwebtoken", "bcrypt", "crypto"],
+          "services": [],
+          "externalApis": []
+        },
+        "isSingleton": true,
+        "initialization": "Initialize JWT secret from environment variables",
+        "servicesRequired": [],
+        "ui": {
+          "isExpanded": true,
+          "theme": "#10b981"
+        }
+      }
+    },
+    {
+      "id": "file-service",
+      "enabled": {
+        "condition": "metadata.fileStorage === true"
+      },
+      "entity": {
+        "id": "file-service",
+        "serviceName": "FileService",
+        "description": "Handles file uploads, processing, resizing, and storage management",
+        "dataMembers": {
+          "storageProvider": "string",
+          "awsS3Bucket": "string",
+          "maxFileSize": "number",
+          "allowedMimeTypes": "string[]"
+        },
+        "serviceFunctions": [
+          {
+            "id": "upload-media-fn",
+            "functionName": "uploadMedia",
+            "description": "Uploads and processes media files (images/videos) to cloud storage",
+            "inputParameters": [
+              {
+                "parameterName": "file",
+                "parameterType": "file",
+                "required": true,
+                "description": "Media file to upload"
+              },
+              {
+                "parameterName": "folder",
+                "parameterType": "string",
+                "required": false,
+                "description": "Storage folder path"
+              }
+            ],
+            "output": {
+              "parameterName": "result",
+              "parameterType": "object",
+              "required": true,
+              "description": "Upload result with file URLs",
+              "schema": {
+                "url": "string",
+                "thumbnailUrl": "string",
+                "fileSize": "number"
+              }
+            },
+            "implementationSteps": [
+              "Validate file type and size",
+              "Generate unique filename",
+              "Resize image if needed",
+              "Upload to AWS S3",
+              "Generate thumbnail",
+              "Return file URLs"
+            ],
+            "attachmentTypes": ["service"],
+            "sdkUsed": ["aws-sdk", "sharp"],
+            "servicesNeeded": ["file-service"],
+            "externalFunctionsNeeded": [],
+            "isAsync": true,
+            "ui": {
+              "isExpanded": false,
+              "theme": "#8b5cf6"
+            }
+          }
+        ],
+        "functionIds": ["upload-media-fn"],
+        "dependencies": {
+          "packages": ["aws-sdk", "sharp", "multer", "multer-s3"],
+          "services": [],
+          "externalApis": ["AWS S3", "CloudFront CDN"]
+        },
+        "isSingleton": true,
+        "initialization": "Configure AWS S3 client and storage settings",
+        "servicesRequired": [],
+        "ui": {
+          "isExpanded": false,
+          "theme": "#8b5cf6"
+        }
+      }
+    }
+  ],
+  "middlewares": [
+    {
+      "id": "validation-middleware",
+      "enabled": {
+        "condition": "always"
+      },
+      "entity": {
+        "id": "validation-middleware",
+        "middlewareName": "ValidationMiddleware",
+        "description": "Validates request body, query parameters, and path parameters against defined schemas",
+        "middlewareType": "validation",
+        "functionIds": [],
+        "successResponses": [
+          {
+            "statusCode": 200,
+            "message": "Validation passed"
+          }
+        ],
+        "failedResponses": [
+          {
+            "statusCode": 400,
+            "message": "Validation failed - Invalid input"
+          }
+        ],
+        "implementationSteps": [
+          "Load validation schema for endpoint",
+          "Validate request body against schema",
+          "Validate query parameters",
+          "Validate path parameters",
+          "Sanitize input data",
+          "Return validation errors if any"
+        ],
+        "enabled": true,
+        "order": 0,
+        "dependencies": {
+          "packages": ["joi", "express-validator"],
+          "services": []
+        },
+        "servicesRequired": [],
+        "ui": {
+          "isExpanded": false,
+          "theme": "#8b5cf6"
+        }
+      }
+    },
+    {
+      "id": "auth-middleware",
+      "enabled": {
+        "condition": "metadata.authentication === true"
+      },
+      "entity": {
+        "id": "auth-middleware",
+        "middlewareName": "AuthenticationMiddleware",
+        "description": "Validates JWT tokens and authenticates users. Attaches user data to request object.",
+        "middlewareType": "authentication",
+        "functionIds": [],
+        "successResponses": [
+          {
+            "statusCode": 200,
+            "message": "Authentication successful"
+          }
+        ],
+        "failedResponses": [
+          {
+            "statusCode": 401,
+            "message": "Access denied - No authorization header provided",
+            "schema": {
+              "success": false,
+              "error": "Access denied",
+              "message": "string"
+            }
+          },
+          {
+            "statusCode": 401,
+            "message": "Access denied - No token provided",
+            "schema": {
+              "success": false,
+              "error": "Access denied",
+              "message": "string"
+            }
+          },
+          {
+            "statusCode": 500,
+            "message": "Server configuration error - JWT_SECRET not defined",
+            "schema": {
+              "success": false,
+              "error": "Server configuration error",
+              "message": "string"
+            }
+          },
+          {
+            "statusCode": 401,
+            "message": "Token expired - Session has expired",
+            "schema": {
+              "success": false,
+              "error": "Token expired",
+              "message": "string"
+            }
+          },
+          {
+            "statusCode": 401,
+            "message": "Invalid token - Token is invalid",
+            "schema": {
+              "success": false,
+              "error": "Invalid token",
+              "message": "string"
+            }
+          },
+          {
+            "statusCode": 500,
+            "message": "Authentication failed - Unknown error",
+            "schema": {
+              "success": false,
+              "error": "Authentication failed",
+              "message": "string"
+            }
+          }
+        ],
+        "implementationSteps": [
+          "Extract token from Authorization header",
+          "Verify token signature using JWT secret",
+          "Check token expiration",
+          "Validate user still exists and is active",
+          "Attach user data to request object",
+          "Continue to next middleware"
+        ],
+        "enabled": true,
+        "order": 1,
+        "dependencies": {
+          "packages": ["jsonwebtoken"],
+          "services": ["auth-service"]
+        },
+        "servicesRequired": ["auth-service"],
+        "ui": {
+          "isExpanded": true,
+          "theme": "#f59e0b"
+        }
+      }
+    },
+    {
+      "id": "file-upload-middleware",
+      "enabled": {
+        "condition": "metadata.fileStorage === true"
+      },
+      "entity": {
+        "id": "file-upload-middleware",
+        "middlewareName": "FileUploadMiddleware",
+        "description": "Handles multipart/form-data uploads, validates file types and sizes, and processes media files",
+        "middlewareType": "custom",
+        "functionIds": [],
+        "successResponses": [
+          {
+            "statusCode": 200,
+            "message": "File upload successful"
+          }
+        ],
+        "failedResponses": [
+          {
+            "statusCode": 500,
+            "message": "File upload failed - All files failed to upload",
+            "schema": {
+              "success": false,
+              "error": "File upload failed",
+              "message": "string",
+              "details": ["string"]
+            }
+          },
+          {
+            "statusCode": 500,
+            "message": "File upload failed - Unknown error",
+            "schema": {
+              "success": false,
+              "error": "File upload failed",
+              "message": "string"
+            }
+          },
+          {
+            "statusCode": 400,
+            "message": "File too large - Exceeds size limit",
+            "schema": {
+              "success": false,
+              "error": "File too large",
+              "message": "string"
+            }
+          },
+          {
+            "statusCode": 400,
+            "message": "Too many files - Exceeds file count limit",
+            "schema": {
+              "success": false,
+              "error": "Too many files",
+              "message": "string"
+            }
+          },
+          {
+            "statusCode": 400,
+            "message": "Unexpected field - Invalid file field name",
+            "schema": {
+              "success": false,
+              "error": "Unexpected field",
+              "message": "string"
+            }
+          },
+          {
+            "statusCode": 400,
+            "message": "File upload error - Multer error",
+            "schema": {
+              "success": false,
+              "error": "File upload error",
+              "message": "string"
+            }
+          },
+          {
+            "statusCode": 400,
+            "message": "Invalid file type - File type not allowed",
+            "schema": {
+              "success": false,
+              "error": "Invalid file type",
+              "message": "string"
+            }
+          }
+        ],
+        "implementationSteps": [
+          "Configure multer for file uploads",
+          "Validate file MIME type",
+          "Check file size against limits",
+          "Validate image dimensions if applicable",
+          "Process and resize images",
+          "Upload to cloud storage",
+          "Attach file metadata to request"
+        ],
+        "enabled": true,
+        "order": 1,
+        "config": {
+          "maxFileSize": 10485760,
+          "allowedMimeTypes": ["image/jpeg", "image/png", "image/gif", "video/mp4"],
+          "maxImageWidth": 4096,
+          "maxImageHeight": 4096
+        },
+        "dependencies": {
+          "packages": ["multer", "multer-s3", "sharp"],
+          "services": []
+        },
+        "servicesRequired": ["file-service"],
+        "ui": {
+          "isExpanded": false,
+          "theme": "#10b981"
+        }
+      }
+    },
+    {
+      "id": "rate-limit-middleware",
+      "enabled": {
+        "condition": "metadata.rateLimiterEnabled === true"
+      },
+      "entity": {
+        "id": "rate-limit-middleware",
+        "middlewareName": "RateLimitMiddleware",
+        "description": "Limits the number of requests per IP address or user to prevent abuse and DDoS attacks",
+        "middlewareType": "rate_limiting",
+        "functionIds": [],
+        "successResponses": [
+          {
+            "statusCode": 200,
+            "message": "Request allowed"
+          }
+        ],
+        "failedResponses": [
+          {
+            "statusCode": 429,
+            "message": "Too many requests - Rate limit exceeded"
+          }
+        ],
+        "implementationSteps": [
+          "Extract client IP address or user ID",
+          "Check request count in time window",
+          "Increment request counter in Redis",
+          "Compare against rate limit threshold",
+          "Allow or reject request",
+          "Add rate limit headers to response"
+        ],
+        "enabled": true,
+        "order": 0,
+        "config": {
+          "windowMs": 60000,
+          "maxRequests": 100
+        },
+        "dependencies": {
+          "packages": ["express-rate-limit", "redis"],
+          "services": []
+        },
+        "servicesRequired": [],
+        "ui": {
+          "isExpanded": false,
+          "theme": "#ef4444"
+        }
+      }
+    },
+    {
+      "id": "rbac-access-middleware",
+      "enabled": {
+        "condition": "metadata.rbac?.enabled === true && metadata.authentication === true"
+      },
+      "entity": {
+        "id": "rbac-access-middleware",
+        "middlewareName": "rbacAccessMiddleware",
+        "description": "Checks if the user's role has permission to access the endpoint based on RBAC configuration",
+        "middlewareType": "authorization",
+        "functionIds": [],
+        "successResponses": [
+          {
+            "statusCode": 200,
+            "message": "Access granted"
+          }
+        ],
+        "failedResponses": [
+          {
+            "statusCode": 403,
+            "message": "Access denied - User role not found",
+            "schema": {
+              "success": false,
+              "error": "Access denied",
+              "message": "string"
+            }
+          },
+          {
+            "statusCode": 403,
+            "message": "Access denied - Role does not have permission",
+            "schema": {
+              "success": false,
+              "error": "Access denied",
+              "message": "string"
+            }
+          },
+          {
+            "statusCode": 500,
+            "message": "Authorization check failed",
+            "schema": {
+              "success": false,
+              "error": "Authorization check failed",
+              "message": "string"
+            }
+          }
+        ],
+        "implementationSteps": [
+          "Load RBAC configuration from rbac.json",
+          "Extract user role from request (set by auth middleware)",
+          "Match endpoint path and method against configuration",
+          "Check if user role is in allowed roles list",
+          "Return 403 if role not allowed, otherwise continue"
+        ],
+        "enabled": true,
+        "order": 2,
+        "dependencies": {
+          "packages": [],
+          "services": []
+        },
+        "servicesRequired": [],
+        "ui": {
+          "isExpanded": false,
+          "theme": "#8b5cf6"
+        }
+      }
+    },
+    {
+      "id": "rbac-key-filter-middleware",
+      "enabled": {
+        "condition": "metadata.rbac?.enabled === true && metadata.authentication === true"
+      },
+      "entity": {
+        "id": "rbac-key-filter-middleware",
+        "middlewareName": "rbacKeyFilterMiddleware",
+        "description": "Adds restricted keys to request object based on user role for response filtering",
+        "middlewareType": "authorization",
+        "functionIds": [],
+        "successResponses": [
+          {
+            "statusCode": 200,
+            "message": "Key filtering configured"
+          }
+        ],
+        "failedResponses": [],
+        "implementationSteps": [
+          "Load RBAC configuration from rbac.json",
+          "Extract user role from request (set by auth middleware)",
+          "Get model key restrictions for user role",
+          "Add restrictedKeys object to request",
+          "Continue to next middleware"
+        ],
+        "enabled": true,
+        "order": 3,
+        "dependencies": {
+          "packages": [],
+          "services": []
+        },
+        "servicesRequired": [],
+        "ui": {
+          "isExpanded": false,
+          "theme": "#8b5cf6"
+        }
+      }
+    }
+  ]
+}
+

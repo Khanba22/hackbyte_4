@@ -22,7 +22,7 @@ export function Toggle({
     <div className={`flex w-full items-center justify-between gap-4 text-sm ${className}`}>
       <label
         className={`font-medium`}
-        style={{ color: colors.text.primary }}
+        style={{ color: '#000000' }}
       >
         {label}
       </label>
@@ -45,14 +45,14 @@ export function Toggle({
             style={{
               left: checked ? "0.5rem" : "auto",
               right: checked ? "auto" : "0.5rem",
-              color: "white",
+              color: checked ? "white" : "black",
             }}
           >
             {checked ? "ON" : "OFF"}
           </span>
         )}
         <span
-          className="inline-block h-5 w-5 rounded-full bg-white transition-transform"
+          className="inline-block h-5 w-5 rounded-full bg-[var(--primaryBackground)] transition-transform"
           style={{
             transform: checked ? "translateX(1.75rem)" : "translateX(0.25rem)",
           }}

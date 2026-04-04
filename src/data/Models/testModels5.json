@@ -1,0 +1,61 @@
+[
+  {
+    "name": "Client",
+    "properties": [
+      { "name": "companyName", "type": "String", "required": true, "unique": true },
+      { "name": "industry", "type": "String" },
+      { "name": "contactName", "type": "String" },
+      { "name": "contactEmail", "type": "String", "unique": true },
+      { "name": "status", "type": "String", "enum": ["prospect", "active", "archived"], "default": "prospect" }
+    ],
+    "options": { "timestamps": true }
+  },
+  {
+    "name": "Consultant",
+    "properties": [
+      { "name": "employeeId", "type": "String", "required": true, "unique": true },
+      { "name": "firstName", "type": "String", "required": true },
+      { "name": "lastName", "type": "String", "required": true },
+      { "name": "title", "type": "String", "enum": ["analyst", "associate", "manager", "partner"], "required": true },
+      { "name": "primarySkill", "type": "String", "enum": ["strategy", "tech", "operations", "finance"] },
+      { "name": "hourlyRate", "type": "Number", "min": 0 }
+    ],
+    "options": { "timestamps": true }
+  },
+  {
+    "name": "Project",
+    "properties": [
+      { "name": "clientId", "type": "Reference", "reference": "Client", "required": true },
+      { "name": "projectName", "type": "String", "required": true },
+      { "name": "description", "type": "String" },
+      { "name": "budget", "type": "Number", "min": 0 },
+      { "name": "startDate", "type": "Date", "required": true },
+      { "name": "endDateEstimate", "type": "Date" },
+      { "name": "status", "type": "String", "enum": ["proposal", "active", "onHold", "completed"], "default": "proposal" },
+      { "name": "projectManagerId", "type": "Reference", "reference": "Consultant" }
+    ],
+    "options": { "timestamps": true }
+  },
+  {
+    "name": "ProjectAssignment",
+    "properties": [
+      { "name": "projectId", "type": "Reference", "reference": "Project", "required": true },
+      { "name": "consultantId", "type": "Reference", "reference": "Consultant", "required": true },
+      { "name": "roleOnProject", "type": "String" },
+      { "name": "allocationPercentage", "type": "Number", "min": 0, "max": 100, "default": 100 }
+    ],
+    "options": { "timestamps": true }
+  },
+  {
+    "name": "TimeEntry",
+    "properties": [
+      { "name": "consultantId", "type": "Reference", "reference": "Consultant", "required": true },
+      { "name": "projectId", "type": "Reference", "reference": "Project", "required": true },
+      { "name": "date", "type": "Date", "required": true },
+      { "name": "hoursLogged", "type": "Number", "required": true, "min": 0.01 },
+      { "name": "description", "type": "String", "maxLength": 500 },
+      { "name": "isBillable", "type": "Boolean", "default": true }
+    ],
+    "options": { "timestamps": true }
+  }
+]

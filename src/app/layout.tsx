@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import Navbar from "@/components/Navbar";
+
 import { FlowContextProvider } from "@/context/FlowContext";
 import { ThemeProvider } from "@/context/ThemeContext";
+import { AuthProvider } from "@/context/AuthContext";
+import { ModalProvider } from "@/context/ModalContext";
+import { PanelProvider } from "@/context/PanelContext";
+import { StateManagerProvider } from "@/context/StateManagerContext";
+import { CodeGenerationLoadingProvider } from "@/context/CodeGenerationLoadingContext";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -28,15 +33,22 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased flex flex-col min-h-screen`}
+        className={`${geistSans.variable} ${geistMono.variable} antialiased flex flex-col min-h-screen dar`}
       >
         <ThemeProvider>
-          <FlowContextProvider>
-            <Navbar />
-            <main className="flex-1 overflow-hidden h-[calc(100vh-3.5rem)]">
-              {children}
-            </main>
-          </FlowContextProvider>
+          <ModalProvider>
+            <StateManagerProvider>
+              <CodeGenerationLoadingProvider>
+                <FlowContextProvider>
+                  <PanelProvider>
+                    <AuthProvider>
+                      <main className="flex-1">{children}</main>
+                    </AuthProvider>
+                  </PanelProvider>
+                </FlowContextProvider>
+              </CodeGenerationLoadingProvider>
+            </StateManagerProvider>
+          </ModalProvider>
         </ThemeProvider>
       </body>
     </html>

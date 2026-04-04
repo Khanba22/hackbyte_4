@@ -1,7 +1,12 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/output
+/output*
+/payloads
+.cursor
+/logs
+/crud-only-output
+/codeGenerator/crud-only-output
 /node_modules
 /.pnp
 .pnp.*
@@ -14,13 +19,15 @@
 /codeGenerator/node_modules
 /codeGenerator/package.json
 /codeGenerator/dist
-
+/codeGenerator/crud-only-output
+/codeGenerator/crud-only-output
 *.env
 # testing
 /coverage
 /codeGenerator/node_modules
 /codeGenerator/dist
 /codeGenerator/output
+/codeGenerator/crud-only-output
 
 # next.js
 /.next/

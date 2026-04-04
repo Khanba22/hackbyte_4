@@ -1,445 +1,590 @@
 "use client";
-import { FlowInterface } from "@/interfaces/FlowInterface";
+import React, { createContext, useContext, useCallback, useState } from "react";
 import {
-  createContext,
-  useState,
-  ReactNode,
-  useContext,
-  useCallback,
-} from "react";
-import {
-  Edge,
-  NodeChange,
-  EdgeChange,
-  applyNodeChanges,
-  applyEdgeChanges,
-  Connection,
-  addEdge as reactFlowAddEdge,
-  XYPosition,
-} from "@xyflow/react";
-import { ModelNode } from "@/interfaces/NodeInterfaces/ModelNode";
-import { createNewNode } from "@/utils/createNewNode";
-import { Property } from "@/interfaces/Property";
-import { MetaDataInterface } from "@/interfaces/MetaDataInterface";
-import testResponse from "@/data/testResponse.json";
-import { Model as CGModel } from "../../codeGenerator/interfaces/Model";
-import {
-  generateConstellationSchema,
-  type ConstellationSchema,
-} from "../../codeGenerator/utils/constellationSchemaAlgo";
+  FlowInterface,
+  ModelInterface,
+  DatabaseType,
+  MetaDataInterface,
+  StorageType,
+  FunctionInterface,
+} from "@/interfaces";
+import { NodeContextProvider, useNodes } from "@/context/NodeContext";
+import { TaskContextProvider, useTasks } from "@/context/TaskContext";
+import { useModal } from "@/context/ModalContext";
+import { extractSRS, loadJsonModule } from "@/utils/flow/flowUtils";
+import { MetaDataContextProvider, useMetaData } from "./MetadataContext";
+import { ProjectState } from "@/interfaces/contextInterfaces/ProjectState";
+import { StateManagerContext } from "@/context/StateManagerContext";
+import { CommandAction } from "@/interfaces/stateManagement/CommandInterfaces";
+import { useCodeGenerationLoading } from "@/context/CodeGenerationLoadingContext";
 
-const professionalBackgroundColors = [
-  "#1e90ff", // Dodger Blue
-  "#00b894", // Vibrant Teal
-  "#ff7675", // Watermelon Pink
-  "#fdcb6e", // Bright Mustard
-  "#6c5ce7", // Vivid Indigo
-  "#00cec9", // Aqua Cyan
-  "#fab1a0", // Soft Coral
-  "#0984e3", // Electric Blue
-  "#e17055", // Tangerine
-  "#ffeaa7", // Light Yellow (still works on white with bold text)
-  "#d63031", // Bright Red
-  "#e84393", // Neon Pink
-  "#74b9ff", // Sky Blue
-  "#55efc4", // Mint Green
-  "#fd79a8", // Flamingo Pink
-  "#a29bfe", // Soft Purple
-  "#ff6b6b", // Coral Red
-  "#00a8ff", // Azure Blue
-  "#e67e22", // Carrot Orange
-  "#2ecc71", // Emerald Green
-];
+// ==================== TYPES ====================
 
-const defaultAuthProperties: Property[] = [
-  {
-    name: "name",
-    type: "String",
-    required: true,
-  },
-  {
-    name: "email",
-    type: "String",
-    required: true,
-    unique: true,
-  },
-  {
-    name: "password",
-    type: "String",
-  },
-  {
-    name: "googleId",
-    type: "String",
-  },
-  {
-    name: "picture",
-    type: "String",
-  },
-];
+interface ConfirmDialogState {
+  open: boolean;
+  message: string;
+  resolver: (value: boolean) => void;
+}
 
-export const FlowContext = createContext<
-  FlowInterface & {
-    onConnect: (params: Connection) => void;
-  }
->({
-  nodes: [],
-  edges: [],
-  metaData: {} as MetaDataInterface,
-  updateMetaData: () => {},
-  onNodesChange: () => {},
-  addNode: () => {
-    const dummyNode: ModelNode = {
-      id: "dummy",
-      position: { x: 0, y: 0 },
-      type: "custom",
-      data: {
-        id: "dummy",
-        label: "Dummy",
-        name: "",
-        properties: [],
-        addProperty: () => {},
-        updateNodeName: () => {},
-        addEdge: () => {},
-        removeProperty: () => {},
-        updateProperty: () => {},
-      },
-    };
-    return dummyNode;
-  },
-  removeNode: () => "",
-  addEdge: () => {},
-  removeEdge: () => "",
-  onEdgesChange: () => {},
-  onConnect: () => {},
-  addAuthentication: () => {},
-  generateSchemaFromTemplate: () => {},
-});
+// ==================== CONTEXT ====================
 
-export const FlowContextProvider = ({ children }: { children: ReactNode }) => {
-  const [nodes, setNodes] = useState<ModelNode[]>([]);
-  const [metaData, setMetaData] = useState<MetaDataInterface>({
-    fileStorage: false,
-    storageType: "Google Cloud",
-    databaseType: "postgresql",
-    authentication: false,
-    authenticationMethods: {
-      emailPassword: false,
-      googleAuth: false,
-    },
-    rateLimiterEnabled: false,
-    corsEnabled: false,
-    corsConfig: {
-      allowCredentials: true,
-      allowedHeaders: [],
-      allowedMethods: [],
-      allowedOrigins: [],
-    },
-    rateLimiterConfig: {
-      windowMs: 15 * 60 * 1000,
-      max: 100,
-      standardHeaders: true,
-      skipFailedRequests: false,
-      maxRequests: 100,
-      legacyHeaders: false,
-      message: "Too many requests from this IP, please try again later",
-    },
+const FlowContext = createContext<FlowInterface | undefined>(undefined);
+
+// ==================== HELPER FUNCTIONS ====================
+
+const isArrayReference = (p: any) =>
+  p?.type === "Reference" && (p?.isArray === true || Array.isArray(p?.schema));
+
+const hasManyToManyRelationship = (modelNodes: any[]) =>
+  modelNodes.some((a) =>
+    modelNodes.some(
+      (b) =>
+        a.id !== b.id &&
+        (a.data?.properties || []).some(
+          (pa: any) =>
+            isArrayReference(pa) &&
+            (pa.reference || "").toLowerCase() ===
+            (b.data?.name || "").toLowerCase()
+        ) &&
+        (b.data?.properties || []).some(
+          (pb: any) =>
+            isArrayReference(pb) &&
+            (pb.reference || "").toLowerCase() ===
+            (a.data?.name || "").toLowerCase()
+        )
+    )
+  );
+
+// ==================== INNER PROVIDER ====================
+
+const FlowContextInner: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
+  const modal = useModal();
+  const nodeContext = useNodes();
+  const taskContext = useTasks();
+  const metaDataContext = useMetaData();
+  const { showLoading, hideLoading } = useCodeGenerationLoading();
+
+  // Safely access StateManagerContext (returns undefined if not available)
+  const stateManagerContext = useContext(StateManagerContext);
+
+  const [confirmState, setConfirmState] = useState<ConfirmDialogState>({
+    open: false,
+    message: "",
+    resolver: () => { },
   });
-  const [edges, setEdges] = useState<Edge[]>([]);
 
-  const onNodesChange = useCallback((changes: NodeChange<ModelNode>[]) => {
-    setNodes((prevNodes) => {
-      let updatedNodes = applyNodeChanges<ModelNode>(changes, prevNodes);
-      // Only apply repulsion if there are at least 2 nodes
-      if (updatedNodes.length > 1) {
-        updatedNodes = applyNodeRepulsion(updatedNodes);
+  // ==================== CONFIRM DIALOG ====================
+
+  const openConfirm = useCallback((message: string): Promise<boolean> => {
+    return new Promise<boolean>((resolve) => {
+      setConfirmState({ open: true, message, resolver: resolve });
+    });
+  }, []);
+
+  const resolveConfirm = useCallback(
+    (value: boolean) => {
+      confirmState.resolver(value);
+      setConfirmState((prev) => ({ ...prev, open: false }));
+    },
+    [confirmState.resolver]
+  );
+
+  // ==================== OPERATIONS ====================
+
+  const deleteModel = useCallback(
+    async (modelId: string) => {
+      await nodeContext.deleteModel(modelId, openConfirm);
+    },
+    [nodeContext, openConfirm]
+  );
+
+  const generateSchemaFromTemplate = async (id: string = "Instagram") => {
+    try {
+      console.log(`Loading schema with ID: ${id}`);
+      const { models, metadata } = loadJsonModule(id);
+
+      if (!models || models.length === 0) {
+        console.warn(
+          `No models found for ID ${id}. Aborting schema generation.`
+        );
+        return;
       }
-      return updatedNodes;
-    });
-  }, []);
 
-  const onEdgesChange = useCallback((changes: EdgeChange[]) => {
-    setEdges((eds) => applyEdgeChanges(changes, eds));
-  }, []);
-
-  const onConnect = useCallback((params: Connection) => {
-    alert("Trying To Add an Edge");
-    setEdges((eds) =>
-      reactFlowAddEdge(
-        {
-          ...params,
-          animated: true,
-          style: { stroke: "#0ea5e9" },
-        },
-        eds
-      )
-    );
-  }, []);
-
-  const addEdge = useCallback((from: string, to: string, property?: string) => {
-    const propertyId = `${from}-${property}`;
-    if (!from || !to) alert(`Invalid From ${from} TO ${to}`);
-    const newEdge: Edge = {
-      id: `e${from}-${to}-${Math.random() * 100000}`,
-      source: from,
-      target: to,
-      targetHandle: `${to}-target-center`,
-      animated: true,
-      style: { stroke: "#0ea5e9" },
-      sourceHandle: propertyId,
-    };
-    setEdges((eds) => [...eds, newEdge]);
-  }, []);
-
-  const addNode = () => {
-    const newNodeId = `${nodes.length + 1}`;
-    const newNode: ModelNode = createNewNode(
-      newNodeId,
-      nodes,
-      setNodes,
-      addEdge,
-      `New Node ${nodes.length + 1}`,
-      professionalBackgroundColors[
-        (nodes.length + 1) % professionalBackgroundColors.length
-      ] // Cycle through colors
-    );
-    setNodes((prevNodes: ModelNode[]) => {
-      return [...prevNodes, newNode];
-    });
-  };
-
-  // Utility to generate constellation positions
-  function getConstellationPositions(
-    schema: ConstellationSchema,
-    centerX = 600,
-    centerY = 300
-  ) {
-    const positions: { [key: string]: { x: number; y: number } } = {};
-    const factCount = schema.factTables.length;
-    const dimCount = schema.dimensionTables.length;
-
-    // Rectangle parameters
-    const minWidth = 400;
-    const minHeight = 400;
-    const width = Math.max(minWidth, 650 * factCount); // width grows with facts
-    const height = Math.max(minHeight, 150 * Math.max(1, dimCount)); // height grows with dimensions
-    const halfWidth = width / 2;
-    const halfHeight = height / 2;
-    const factSpacing = width / (factCount + 1); // spacing for fact tables
-    const factY = centerY; // all facts on the horizontal center
-
-    // Place fact tables in a horizontal line inside the rectangle
-    schema.factTables.forEach((name: string, i: number) => {
-      const x = centerX - halfWidth + factSpacing * (i + 1);
-      positions[name] = {
-        x,
-        y: factY,
-      };
-    });
-
-    // Place dimension tables evenly on the border of the rectangle
-    if (dimCount > 0) {
-      // Calculate how many per side (try to balance)
-      const perSide = Math.ceil(dimCount / 4);
-      schema.dimensionTables.forEach((name: string, i: number) => {
-        let x, y;
-        const side = Math.floor(i / perSide);
-        const posOnSide = i % perSide;
-        // Spacing for each side
-        const hSpacing = width / (perSide + 1);
-        const vSpacing = height / (perSide + 1);
-        switch (side) {
-          case 0: // Top side (left to right)
-            x = centerX - halfWidth + hSpacing * (posOnSide + 1);
-            y = centerY - halfHeight;
-            break;
-          case 1: // Right side (top to bottom)
-            x = centerX + halfWidth;
-            y = centerY - halfHeight + vSpacing * (posOnSide + 1);
-            break;
-          case 2: // Bottom side (right to left)
-            x = centerX + halfWidth - hSpacing * (posOnSide + 1);
-            y = centerY + halfHeight;
-            break;
-          case 3: // Left side (bottom to top)
-            x = centerX - halfWidth;
-            y = centerY + halfHeight - vSpacing * (posOnSide + 1);
-            break;
-          default:
-            x = centerX;
-            y = centerY;
-        }
-        positions[name] = { x, y };
-      });
+      nodeContext.setNodesFromModels(models);
+      metaDataContext.setMetaData(metadata);
+      console.log(`Schema generation complete for ID ${id}.`);
+    } catch (error) {
+      console.error("Schema generation failed.");
     }
-
-    return positions;
-  }
-
-  const bulkAddNodes = (models: CGModel[]) => {
-    // Generate constellation schema and positions
-    const schema = generateConstellationSchema(models);
-    const positions = getConstellationPositions(schema);
-    const newNodes: ModelNode[] = [];
-    models.forEach((model, index) => {
-      const newNodeId = `${model.name}` || `${index}`;
-      const pos = positions[model.name];
-      const newNode: ModelNode = createNewNode(
-        newNodeId,
-        [...nodes, ...newNodes],
-        setNodes,
-        addEdge,
-        model.name || `New Node ${index}`,
-        professionalBackgroundColors[
-          (newNodes.length + 1) % professionalBackgroundColors.length
-        ],
-        pos // <-- pass position here
-      );
-      newNodes.push(newNode);
-    });
-    setNodes((prevNodes: ModelNode[]) => {
-      return [...prevNodes, ...newNodes];
-    });
-    return newNodes;
   };
 
-  const removeNode = useCallback((id: string) => {
-    setNodes((nds) => nds.filter((node) => node.id !== id));
-    setEdges((eds) =>
-      eds.filter((edge) => edge.source !== id && edge.target !== id)
-    );
-    return id;
-  }, []);
+  const extractTasksFromSRS = useCallback(
+    async (srs: string) => {
+      taskContext.setIsExtracting(true);
+      taskContext.setExtractionError(null);
 
-  const removeEdge = useCallback((id: string) => {
-    setEdges((eds) => eds.filter((edge) => edge.id !== id));
-    return id;
-  }, []);
+      try {
+        const result = await extractSRS(srs);
+        taskContext.setExtractedTasks(result.tasks);
 
-  const updateMetaData = (newData: MetaDataInterface) => {
-    setMetaData({
-      ...metaData,
-      ...newData,
-    });
-  };
-
-  const addAuthentication = () => {
-    let userExists = false;
-    setNodes((nodes) => {
-      const updatedNodes = nodes.map((node) => {
-        if (node.data.name === "User") {
-          userExists = true;
-          // Filter out properties that already exist in node.data.properties
-          const existingPropertyNames = node.data.properties.map((p) => p.name);
-          const propertiesToAdd = defaultAuthProperties.filter(
-            (property) => !existingPropertyNames.includes(property.name)
-          );
-          return {
-            ...node,
-            data: {
-              ...node.data,
-              properties: [...node.data.properties, ...propertiesToAdd],
-            },
-          };
+        if (result.models) {
+          nodeContext.setNodesFromModels(result.models);
         }
-        return node;
-      });
-      // If "User" node does not exist, add it with defaultAuthProperties
-      if (!userExists) {
-        const newNodeId = `${nodes.length + 1}`;
-        const newNode: ModelNode = createNewNode(
-          newNodeId,
-          nodes,
-          setNodes,
-          addEdge,
-          "User",
-          professionalBackgroundColors[
-            nodes.length % professionalBackgroundColors.length
-          ]
-        );
-        // Add defaultAuthProperties to the new User node
-        newNode.data.properties = [
-          ...(newNode.data.properties || []),
-          ...defaultAuthProperties,
-        ];
-        return [...updatedNodes, newNode];
+
+        metaDataContext.setMetaData(result.metadata);
+
+        // Add backend entities to state manager if available
+        if (result.backendState && stateManagerContext) {
+          console.log(`[FlowContext] Adding backend entities to state manager: ${result.backendState.services?.length || 0} services, ${result.backendState.endpoints?.length || 0} endpoints, ${result.backendState.middlewares?.length || 0} middlewares, ${result.backendState.functions?.length || 0} functions`);
+
+          // Collect all functions including those in services' serviceFunctions
+          const allFunctions = new Map<string, FunctionInterface>();
+
+          // Add standalone functions
+          if (result.backendState.functions && result.backendState.functions.length > 0) {
+            result.backendState.functions.forEach(func => {
+              allFunctions.set(func.id, func);
+            });
+          }
+
+          // Extract functions from services' serviceFunctions
+          if (result.backendState.services && result.backendState.services.length > 0) {
+            result.backendState.services.forEach(service => {
+              if (service.serviceFunctions && service.serviceFunctions.length > 0) {
+                service.serviceFunctions.forEach(func => {
+                  if (!allFunctions.has(func.id)) {
+                    allFunctions.set(func.id, func);
+                  }
+                });
+              }
+            });
+          }
+
+          // Add all functions first (they may be referenced by services, endpoints, middlewares)
+          for (const func of allFunctions.values()) {
+            try {
+              await stateManagerContext.executeCommand({
+                id: `cmd-add-function-${func.id}`,
+                action: CommandAction.ADD_FUNCTION,
+                target: { functionId: func.id },
+                functionObject: func,
+                timestamp: new Date().toISOString()
+              });
+            } catch (error) {
+              console.warn(`[FlowContext] Failed to add function ${func.id}:`, error);
+            }
+          }
+
+          // Add services
+          if (result.backendState.services && result.backendState.services.length > 0) {
+            for (const service of result.backendState.services) {
+              try {
+                await stateManagerContext.executeCommand({
+                  id: `cmd-add-service-${service.id}`,
+                  action: CommandAction.ADD_SERVICE,
+                  target: { service: service.id },
+                  data: { service },
+                  timestamp: new Date().toISOString()
+                });
+              } catch (error) {
+                console.warn(`[FlowContext] Failed to add service ${service.id}:`, error);
+              }
+            }
+          }
+
+          // Add middlewares
+          if (result.backendState.middlewares && result.backendState.middlewares.length > 0) {
+            for (const middleware of result.backendState.middlewares) {
+              try {
+                await stateManagerContext.executeCommand({
+                  id: `cmd-add-middleware-${middleware.id}`,
+                  action: CommandAction.ADD_MIDDLEWARE,
+                  target: { middleware: middleware.id },
+                  data: { middleware },
+                  timestamp: new Date().toISOString()
+                });
+              } catch (error) {
+                console.warn(`[FlowContext] Failed to add middleware ${middleware.id}:`, error);
+              }
+            }
+          }
+
+          // Add endpoints (they may reference services, middlewares, functions)
+          if (result.backendState.endpoints && result.backendState.endpoints.length > 0) {
+            for (const endpoint of result.backendState.endpoints) {
+              try {
+                await stateManagerContext.executeCommand({
+                  id: `cmd-add-endpoint-${endpoint.id}`,
+                  action: CommandAction.ADD_ENDPOINT,
+                  target: {
+                    endpoint: {
+                      name: endpoint.name,
+                      method: endpoint.method,
+                      path: endpoint.path
+                    }
+                  },
+                  data: { endpoint },
+                  functionObject: endpoint.functionId ? result.backendState.functions?.find(f => f.id === endpoint.functionId) : undefined,
+                  timestamp: new Date().toISOString()
+                });
+              } catch (error) {
+                console.warn(`[FlowContext] Failed to add endpoint ${endpoint.id}:`, error);
+              }
+            }
+          }
+
+          console.log(`[FlowContext] Successfully added backend entities to state manager`);
+        }
+      } catch (error) {
+        const errorMessage =
+          error instanceof Error ? error.message : "Unknown error";
+        taskContext.setExtractionError(errorMessage);
+        console.error("Error extracting tasks:", error);
+      } finally {
+        taskContext.setIsExtracting(false);
       }
-      return updatedNodes;
+    },
+    [nodeContext, taskContext, metaDataContext, stateManagerContext]
+  );
+
+  const generateCodeFromTasks = useCallback(async (projectId?: string) => {
+    taskContext.setIsGenerating(true);
+    taskContext.selectAllTasks(true);
+    const selectedTasksList = taskContext.getSelectedTasksList();
+
+    try {
+      // MongoDB many-to-many check
+      if (
+        metaDataContext.metaData.databaseType === DatabaseType.MONGODB &&
+        hasManyToManyRelationship(nodeContext.modelNodes)
+      ) {
+        const proceed = await modal.confirm(
+          "Many-to-many detected",
+          "MongoDB does not natively support many-to-many arrays on both sides. You may need a join collection. Do you want to continue?"
+        );
+        if (!proceed) {
+          taskContext.setIsGenerating(false);
+          return;
+        }
+      }
+
+      const models = nodeContext.getModelsFromNodes();
+      const effectiveTasks =
+        selectedTasksList?.length > 0
+          ? selectedTasksList
+          : taskContext.getSelectedTasksList();
+
+      // Get current backend state (if available)
+      const hasStateManager = !!stateManagerContext;
+      const systemState = stateManagerContext?.systemState;
+
+      const backendStatePayload = systemState ? {
+        services: systemState.services || [],
+        middlewares: systemState.middlewares || [],
+        endpoints: systemState.endpoints || [],
+        functions: systemState.functions || [],
+      } : {
+        services: [],
+        middlewares: [],
+        endpoints: [],
+        functions: [],
+      };
+
+      console.log("[Frontend] generateCode payload", {
+        modelsCount: models.length,
+        metaDb: metaDataContext.metaData?.databaseType,
+        tasksCount: effectiveTasks.length,
+        taskIdsSample: effectiveTasks.map((t) => t.taskInterfaceID),
+        hasStateManager,
+        systemStateAvailable: !!systemState,
+        backendServicesCount: backendStatePayload.services.length,
+        backendMiddlewaresCount: backendStatePayload.middlewares.length,
+        backendEndpointsCount: backendStatePayload.endpoints.length,
+        backendFunctionsCount: backendStatePayload.functions.length,
+        projectId,
+        backendStateDetails: systemState ? {
+          services: systemState.services.map(s => ({ id: s.id, name: s.serviceName })),
+          middlewares: systemState.middlewares.map(m => ({ id: m.id, name: m.middlewareName })),
+          endpoints: systemState.endpoints.map(e => ({ id: e.id, name: e.name, path: e.path })),
+          functions: systemState.functions.map(f => ({ id: f.id, name: f.functionName })),
+        } : null,
+      });
+
+      // Show loading overlay
+      showLoading();
+
+      const response = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          models,
+          metaData: metaDataContext.metaData,
+          tasks: effectiveTasks,
+          backendState: backendStatePayload,
+          projectId,
+        }),
+      });
+
+      if (!response.ok) throw new Error("Failed to generate code");
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "generated-code.zip";
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (error) {
+      console.error("Error generating code:", error);
+      taskContext.setExtractionError("Failed to generate code");
+      modal.showError(
+        "Generation failed",
+        "We were unable to generate code. Please try again."
+      );
+    } finally {
+      taskContext.setIsGenerating(false);
+      hideLoading();
+    }
+  }, [nodeContext, taskContext, metaDataContext, modal, stateManagerContext, showLoading, hideLoading]);
+
+  const clearExtractedData = useCallback(() => {
+    taskContext.clearExtractedTasks();
+  }, [taskContext]);
+
+  const loadProjectState = useCallback(
+    (projectState: ProjectState) => {
+      // Clear everything first
+      nodeContext.clearNodes();
+      taskContext.clearExtractedTasks();
+      metaDataContext.resetMetaData();
+
+      // Load data
+      if (projectState.models?.length > 0) {
+        nodeContext.setNodesFromModels(projectState.models);
+      }
+      if (projectState.metadata) {
+        metaDataContext.setMetaData(projectState.metadata);
+      }
+      if (projectState.tasks) {
+        taskContext.setExtractedTasks(projectState.tasks);
+      }
+    },
+    [nodeContext, taskContext, metaDataContext]
+  );
+
+  const clearWorkspaceState = useCallback(() => {
+    nodeContext.clearNodes();
+    taskContext.clearExtractedTasks();
+    metaDataContext.resetMetaData();
+  }, [nodeContext, taskContext, metaDataContext]);
+
+  // --- Unsaved Changes Logic ---
+  const [isChanged, setIsChanged] = useState(false);
+  // We need a ref to track the last saved state to avoid dependency loops or stale closures
+  // However, since we need to compare deep objects, stringifying is a simple approach
+  const lastSavedState = React.useRef<string>("");
+
+  // Initialize lastSavedState when data is loaded
+  React.useEffect(() => {
+    if (nodeContext.modelNodes.length > 0 && lastSavedState.current === "") {
+      const currentState = JSON.stringify({
+        models: nodeContext.modelNodes.map(node => ({
+          name: node.data.name,
+          properties: node.data.properties,
+          options: node.data.options,
+          ui: { position: node.position }
+        })),
+        metaData: metaDataContext.metaData
+      });
+      lastSavedState.current = currentState;
+    }
+  }, [nodeContext.modelNodes, metaDataContext.metaData]);
+
+  // Check for changes
+  React.useEffect(() => {
+    // If we haven't established a baseline, don't mark as changed yet
+    // unless we have nodes and no baseline (which is handled above)
+    if (lastSavedState.current === "") return;
+
+    const currentState = JSON.stringify({
+      models: nodeContext.modelNodes.map(node => ({
+        name: node.data.name,
+        properties: node.data.properties,
+        options: node.data.options,
+        ui: { position: node.position }
+      })),
+      metaData: metaDataContext.metaData
     });
+
+    setIsChanged(currentState !== lastSavedState.current);
+  }, [nodeContext.modelNodes, metaDataContext.metaData]);
+
+  // Warn on exit
+  React.useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isChanged) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isChanged]);
+
+  const saveProject = async () => {
+    // Here you would typically make an API call to save the data
+    // For now, we just update the lastSavedState
+    const currentState = JSON.stringify({
+      models: nodeContext.modelNodes.map(node => ({
+        name: node.data.name,
+        properties: node.data.properties,
+        options: node.data.options,
+        ui: { position: node.position }
+      })),
+      metaData: metaDataContext.metaData
+    });
+    lastSavedState.current = currentState;
+    setIsChanged(false);
   };
 
-  const generateSchemaFromTemplate = async () => {
-    const models = testResponse.models as CGModel[];
-    const metaData = testResponse.metaData;
-    setMetaData(metaData as MetaDataInterface);
-    const newNodes = bulkAddNodes(models);
-    newNodes.forEach((node, index) => {
-      models[index].properties.forEach((property) => {
-        node.data.addProperty(
-          property.name,
-          property.type,
-          property.reference || ""
-        );
-      });
-      node.data.updateProperty(node.data.id, models[index].properties);
-    });
+  // ==================== CONTEXT VALUE ====================
+
+  const {
+    addNode,
+    removeNode,
+    addEdge,
+    removeEdge,
+    onConnect,
+    bulkAddNodes,
+    addAuthentication,
+    addRoleModel,
+    setNodesFromModels,
+    clearNodes,
+    getModelsFromNodes,
+    alignNodes,
+  } = nodeContext;
+
+  const contextValue: FlowInterface = {
+    // State
+    modelNodes: nodeContext.modelNodes,
+    edges: nodeContext.edges,
+    metaData: metaDataContext.metaData,
+    extractedTasks: taskContext.extractedTasks,
+    extractedModels: nodeContext.getModelsFromNodes(),
+    selectedTasks: taskContext.selectedTasks,
+    isExtracting: taskContext.isExtracting,
+    isGenerating: taskContext.isGenerating,
+    extractionError: taskContext.extractionError,
+
+    // Node operations
+    onNodesChange: nodeContext.onNodesChange,
+    addNode,
+    removeNode,
+    deleteModel,
+
+    // Edge operations
+    addEdge,
+    removeEdge,
+    onEdgesChange: nodeContext.onEdgesChange,
+    onConnect,
+
+    // Metadata operations
+    updateMetaData: metaDataContext.updateMetaData,
+    addAuthentication,
+    addRoleModel,
+    generateSchemaFromTemplate,
+
+    // Task operations
+    selectTask: taskContext.selectTask,
+    selectAllTasks: taskContext.selectAllTasks,
+    addCustomTask: taskContext.addCustomTask,
+    removeTask: taskContext.removeTask,
+
+    // Integrated operations
+    extractTasksFromSRS,
+    generateCodeFromTasks,
+    clearExtractedData,
+    loadProjectState,
+    clearWorkspaceState,
+    alignNodes,
+    saveProject,
+    isChanged,
   };
 
   return (
-    <FlowContext.Provider
-      value={{
-        nodes,
-        edges,
-        metaData,
-        updateMetaData,
-        addNode,
-        removeNode,
-        addEdge,
-        removeEdge,
-        onNodesChange,
-        onEdgesChange,
-        onConnect,
-        addAuthentication,
-        generateSchemaFromTemplate,
-      }}
-    >
+    <FlowContext.Provider value={contextValue}>
       {children}
+
+      {/* Confirm Dialog */}
+      {confirmState.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div
+            className="absolute inset-0 bg-black/60"
+            onClick={() => resolveConfirm(false)}
+          />
+          <div className="relative z-10 w-full max-w-md mx-4 rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl">
+            <div className="px-5 py-4">
+              <h3 className="text-lg font-semibold mb-2">Confirm action</h3>
+              <p className="text-slate-300 mb-4 whitespace-pre-line">
+                {confirmState.message}
+              </p>
+              <div className="flex justify-end gap-2">
+                <button
+                  onClick={() => resolveConfirm(false)}
+                  className="px-3 py-1.5 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-100 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => resolveConfirm(true)}
+                  className="px-3 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-[var(--primaryText)] transition"
+                >
+                  Confirm
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </FlowContext.Provider>
   );
 };
 
-export default FlowContext;
+// ==================== OUTER PROVIDER ====================
 
-export const useFlow = () => {
-  return useContext(FlowContext);
+export const FlowContextProvider: React.FC<{
+  children: React.ReactNode;
+  initialState?: ProjectState;
+}> = ({ children, initialState }) => {
+  const modal = useModal();
+
+  return (
+    <MetaDataContextProvider initialMetaData={initialState?.metadata}>
+      <TaskContextProvider initialTasks={initialState?.tasks}>
+        <NodeContextProvider
+          onError={modal.showError}
+          onSuccess={modal.showSuccess}
+        >
+          <FlowContextInner>{children}</FlowContextInner>
+        </NodeContextProvider>
+      </TaskContextProvider>
+    </MetaDataContextProvider>
+  );
 };
 
-// Utility: Calculate distance between two points
-function getDistance(a: XYPosition, b: XYPosition) {
-  return Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
-}
+// ==================== HOOK ====================
 
-// Utility: Repel nodes if they are too close
-function applyNodeRepulsion(nodes: ModelNode[], minDistance = 250) {
-  const newNodes = nodes.map((node) => ({ ...node }));
-  for (let i = 0; i < newNodes.length; i++) {
-    for (let j = i + 1; j < newNodes.length; j++) {
-      const a = newNodes[i];
-      const b = newNodes[j];
-      if (!a.position || !b.position) continue;
-      const dist = getDistance(a.position, b.position);
-      if (dist < minDistance && dist > 0) {
-        // Calculate repulsion vector
-        const dx = b.position.x - a.position.x;
-        const dy = b.position.y - a.position.y;
-        const angle = Math.atan2(dy, dx);
-        const move = (minDistance - dist) / 2;
-        // Move each node away from the other
-        a.position.x -= Math.cos(angle) * move;
-        a.position.y -= Math.sin(angle) * move;
-        b.position.x += Math.cos(angle) * move;
-        b.position.y += Math.sin(angle) * move;
-      }
-    }
+export const useFlow = () => {
+  const context = useContext(FlowContext);
+  if (!context) {
+    throw new Error("useFlow must be used within FlowContextProvider");
   }
-  return newNodes;
-}
+  return context;
+};
+
+export default FlowContext;

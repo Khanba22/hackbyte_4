@@ -1,0 +1,35 @@
+{
+  "authentication": true,
+  "authenticationMethods": {
+    "emailPassword": true,
+    "googleAuth": false
+  },
+  "fileStorage": true,
+  "databaseType": "mongodb",
+  "storageType": "AWS S3",
+  "rateLimiterEnabled": true,
+  "rateLimiterConfig": {
+    "windowMs": 60000,
+    "maxRequests": 100,
+    "standardHeaders": true,
+    "max": 100,
+    "legacyHeaders": false
+  },
+  "corsEnabled": true,
+  "corsConfig": {
+    "allowedMethods": ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+    "allowedHeaders": ["Content-Type", "Authorization"],
+    "allowedOrigins": ["*"],
+    "allowCredentials": true
+  },
+  "websocketEnabled": true,
+  "websocketConfig": {
+    "path": "/ws",
+    "corsConfig": {
+      "allowedMethods": ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+      "allowedHeaders": ["Content-Type", "Authorization"],
+      "allowedOrigins": ["*"],
+      "allowCredentials": true
+    }
+  }
+}

@@ -1,0 +1,63 @@
+[
+  {
+    "name": "User",
+    "properties": [
+      { "name": "userId", "type": "String", "required": true, "unique": true },
+      { "name": "role", "type": "String", "enum": ["rider", "driver", "admin"], "required": true },
+      { "name": "email", "type": "String", "required": true, "unique": true },
+      { "name": "rating", "type": "Number", "min": 1, "max": 5, "default": 5 },
+      { "name": "isVerified", "type": "Boolean", "default": false }
+    ],
+    "options": { "timestamps": true }
+  },
+  {
+    "name": "Vehicle",
+    "properties": [
+      { "name": "driverId", "type": "Reference", "reference": "User", "required": true, "unique": true },
+      { "name": "licensePlate", "type": "String", "required": true, "unique": true },
+      { "name": "make", "type": "String", "required": true },
+      { "name": "model", "type": "String", "required": true },
+      { "name": "color", "type": "String" },
+      { "name": "capacity", "type": "Number", "required": true, "min": 1 },
+      { "name": "vehicleType", "type": "String", "enum": ["economy", "premium", "suv", "van"], "default": "economy" }
+    ],
+    "options": { "timestamps": true }
+  },
+  {
+    "name": "DriverLocation",
+    "properties": [
+      { "name": "driverId", "type": "Reference", "reference": "User", "required": true, "unique": true },
+      { "name": "latitude", "type": "Number", "required": true },
+      { "name": "longitude", "type": "Number", "required": true },
+      { "name": "isOnline", "type": "Boolean", "default": false },
+      { "name": "isOccupied", "type": "Boolean", "default": false }
+    ],
+    "options": { "timestamps": true }
+  },
+  {
+    "name": "Trip",
+    "properties": [
+      { "name": "riderId", "type": "Reference", "reference": "User", "required": true },
+      { "name": "driverId", "type": "Reference", "reference": "User" },
+      { "name": "pickupLocation", "type": "String", "required": true },
+      { "name": "dropoffLocation", "type": "String", "required": true },
+      { "name": "fareAmount", "type": "Number", "min": 0 },
+      { "name": "distanceMiles", "type": "Number", "min": 0 },
+      { "name": "status", "type": "String", "enum": ["requested", "accepted", "arrived", "started", "completed", "canceled"], "default": "requested" },
+      { "name": "startTime", "type": "Date" },
+      { "name": "endTime", "type": "Date" }
+    ],
+    "options": { "timestamps": true }
+  },
+  {
+    "name": "Payment",
+    "properties": [
+      { "name": "tripId", "type": "Reference", "reference": "Trip", "required": true, "unique": true },
+      { "name": "amount", "type": "Number", "required": true, "min": 0 },
+      { "name": "method", "type": "String", "enum": ["card", "cash", "wallet"], "required": true },
+      { "name": "status", "type": "String", "enum": ["pending", "successful", "failed"], "default": "pending" },
+      { "name": "transactionId", "type": "String", "unique": true }
+    ],
+    "options": { "timestamps": true }
+  }
+]

@@ -1,0 +1,80 @@
+[
+  {
+    "name": "Customer",
+    "properties": [
+      { "name": "userId", "type": "String", "required": true, "unique": true },
+      { "name": "email", "type": "String", "required": true, "unique": true },
+      { "name": "phone", "type": "String", "unique": true },
+      { "name": "defaultAddress", "type": "String" },
+      { "name": "loyaltyPoints", "type": "Number", "default": 0, "min": 0 }
+    ],
+    "options": { "timestamps": true }
+  },
+  {
+    "name": "Restaurant",
+    "properties": [
+      { "name": "name", "type": "String", "required": true },
+      { "name": "cuisine", "type": "String", "isArray": true },
+      { "name": "address", "type": "String", "required": true },
+      { "name": "rating", "type": "Number", "min": 0, "max": 5, "default": 0 },
+      { "name": "deliveryTimeEstimateMin", "type": "Number" },
+      { "name": "isAcceptingOrders", "type": "Boolean", "default": true }
+    ],
+    "options": { "timestamps": true }
+  },
+  {
+    "name": "MenuItem",
+    "properties": [
+      { "name": "restaurantId", "type": "Reference", "reference": "Restaurant", "required": true },
+      { "name": "name", "type": "String", "required": true },
+      { "name": "description", "type": "String", "maxLength": 500 },
+      { "name": "price", "type": "Number", "required": true, "min": 0.01 },
+      { "name": "category", "type": "String", "enum": ["appetizer", "main", "dessert", "drink"] },
+      { "name": "isVegetarian", "type": "Boolean", "default": false }
+    ],
+    "options": { "timestamps": true }
+  },
+  {
+    "name": "Order",
+    "properties": [
+      { "name": "customerId", "type": "Reference", "reference": "Customer", "required": true },
+      { "name": "restaurantId", "type": "Reference", "reference": "Restaurant", "required": true },
+      { "name": "deliveryAddress", "type": "String", "required": true },
+      { "name": "totalAmount", "type": "Number", "required": true, "min": 0 },
+      { "name": "status", "type": "String", "enum": ["pending", "confirmed", "preparing", "ready", "pickedUp", "delivered", "canceled"], "default": "pending" },
+      { "name": "estimatedDeliveryTime", "type": "Date" }
+    ],
+    "options": { "timestamps": true }
+  },
+  {
+    "name": "OrderLineItem",
+    "properties": [
+      { "name": "orderId", "type": "Reference", "reference": "Order", "required": true },
+      { "name": "menuItemId", "type": "Reference", "reference": "MenuItem", "required": true },
+      { "name": "quantity", "type": "Number", "required": true, "min": 1 },
+      { "name": "notes", "type": "String" }
+    ],
+    "options": { "timestamps": false }
+  },
+  {
+    "name": "DeliveryPartner",
+    "properties": [
+      { "name": "name", "type": "String", "required": true },
+      { "name": "vehicleType", "type": "String", "enum": ["bike", "scooter", "car", "bicycle"] },
+      { "name": "currentLocation", "type": "String" },
+      { "name": "isAvailable", "type": "Boolean", "default": true },
+      { "name": "rating", "type": "Number", "min": 0, "max": 5, "default": 5 }
+    ],
+    "options": { "timestamps": true }
+  },
+  {
+    "name": "DeliveryAssignment",
+    "properties": [
+      { "name": "orderId", "type": "Reference", "reference": "Order", "required": true, "unique": true },
+      { "name": "partnerId", "type": "Reference", "reference": "DeliveryPartner", "required": true },
+      { "name": "pickupTime", "type": "Date" },
+      { "name": "dropoffTime", "type": "Date" }
+    ],
+    "options": { "timestamps": true }
+  }
+]

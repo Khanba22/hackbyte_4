@@ -1,0 +1,215 @@
+[
+  {
+    "queryType": "AddModel",
+    "modelName": "User"
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "User",
+    "value": {
+      "name": "username",
+      "type": "String",
+      "unique": true,
+      "required": true,
+      "minLength": 3
+    }
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "User",
+    "value": {
+      "name": "email",
+      "type": "String",
+      "unique": true,
+      "required": true
+    }
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "User",
+    "value": { "name": "passwordHash", "type": "String", "required": true }
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "User",
+    "value": { "name": "bio", "type": "String", "maxLength": 160 }
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "User",
+    "value": { "name": "profilePictureUrl", "type": "String" }
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "User",
+    "value": { "name": "createdAt", "type": "Date", "default": "Date.now" }
+  },
+
+  {
+    "queryType": "AddModel",
+    "modelName": "Tag"
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "Tag",
+    "value": {
+      "name": "name",
+      "type": "String",
+      "required": true,
+      "unique": true,
+      "index": true
+    }
+  },
+
+  {
+    "queryType": "AddModel",
+    "modelName": "Post"
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "Post",
+    "value": {
+      "name": "author",
+      "type": "Reference",
+      "reference": "User",
+      "required": true
+    },
+    "options": { "createEdge": true }
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "Post",
+    "value": {
+      "name": "content",
+      "type": "String",
+      "required": true,
+      "maxLength": 1000
+    }
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "Post",
+    "value": { "name": "imageUrl", "type": "String" }
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "Post",
+    "value": {
+      "name": "tags",
+      "type": "Reference",
+      "reference": "Tag",
+      "isArray": true
+    },
+    "options": { "createEdge": true }
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "Post",
+    "value": { "name": "createdAt", "type": "Date", "default": "Date.now" }
+  },
+
+  {
+    "queryType": "AddModel",
+    "modelName": "Comment"
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "Comment",
+    "value": {
+      "name": "author",
+      "type": "Reference",
+      "reference": "User",
+      "required": true
+    },
+    "options": { "createEdge": true }
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "Comment",
+    "value": {
+      "name": "post",
+      "type": "Reference",
+      "reference": "Post",
+      "required": true
+    },
+    "options": { "createEdge": true }
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "Comment",
+    "value": {
+      "name": "text",
+      "type": "String",
+      "required": true,
+      "maxLength": 500
+    }
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "Comment",
+    "value": { "name": "createdAt", "type": "Date", "default": "Date.now" }
+  },
+
+  {
+    "queryType": "AddModel",
+    "modelName": "Like"
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "Like",
+    "value": {
+      "name": "user",
+      "type": "Reference",
+      "reference": "User",
+      "required": true
+    },
+    "options": { "createEdge": true }
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "Like",
+    "value": { "name": "post", "type": "Reference", "reference": "Post" },
+    "options": { "createEdge": true }
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "Like",
+    "value": { "name": "comment", "type": "Reference", "reference": "Comment" },
+    "options": { "createEdge": true }
+  },
+
+  {
+    "queryType": "AddModel",
+    "modelName": "Follow"
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "Follow",
+    "value": {
+      "name": "follower",
+      "type": "Reference",
+      "reference": "User",
+      "required": true
+    },
+    "options": { "createEdge": true }
+  },
+  {
+    "queryType": "AddProperty",
+    "modelName": "Follow",
+    "value": {
+      "name": "following",
+      "type": "Reference",
+      "reference": "User",
+      "required": true
+    },
+    "options": { "createEdge": true }
+  },
+
+  {
+    "queryType": "EditProperty",
+    "modelName": "User",
+    "propertyName": "bio",
+    "field": "maxLength",
+    "value": 200
+  }
+]

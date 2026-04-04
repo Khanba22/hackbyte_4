@@ -1,23 +1,135 @@
-@import "tailwindcss";
-
-
-
-:root{
-  height: 100vh;
-  width: 100vw;
-  background-color: rebeccapurple;  
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
 /* globals.css */
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Declare theme using Tailwind v4 @theme */
+@theme inline{
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  
+  --color-hovered-background: var(--hoverBackground);
+  --color-hovered-text: var(--hoverText);
+  
+  --color-primary: var(--primaryBtn);
+  --color-primary-text: var(--primaryText);
+  --color-secondary-text: var(--secondaryText);
+  
+  --color-border: var(--primaryBorder);
+  --color-border-secondary: var(--secondaryBorder);
+
+  --color-surface: var(--primaryBackground);
+  --color-surface-secondary: var(--secondaryBackground);
+  
+  /* Extended palette */
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-info: var(--info);
+  --color-neutral: var(--neutral);
+  
+  --top-offset: calc(max(15vh, 100px));
+}
+
+.fill-background {
+  fill: var(--background);
+}
+
+/* Light Theme (Default) */
+:root {
+  --background: #ffffff;
+  --foreground: #cbcbcb;
+
+  --hoverBackground: #f7f7f7;
+  --hoverText : #171717;
+
+  --primaryBorder: #8b8b8b;
+  --secondaryBorder: #d4d4d4;
+
+  --primaryBtn: #2866df;
+
+  --primaryBackground: #ebebeb;
+  --secondaryBackground: #fafafa;
+
+  --primaryText: #282828;
+  --secondaryText: #717171;
+
+  --success: #16a34a;
+  --warning: #eab308;
+  --error: #dc2626;
+  --info: #2563eb;
+  --neutral: #9ca3af;
+}
+
+
+/* Base Resets */
 html,
 body {
-  background-color: antiquewhite;
   height: 100%;
+  width: 100%;
   margin: 0;
   padding: 0;
+
+  background-color: var(--background);
+  color: var(--foreground);
+
+  font-family: Arial, Helvetica, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+  border-color: var(--primaryBorder);
+}
+
+/* Auth Page Animations */
+@keyframes float {
+  0%, 100% { 
+    transform: translateY(0px) rotate(0deg); 
+  }
+  50% { 
+    transform: translateY(-20px) rotate(5deg); 
+  }
+}
+
+@keyframes float-delayed {
+  0%, 100% { 
+    transform: translateY(0px) rotate(0deg); 
+  }
+  50% { 
+    transform: translateY(-30px) rotate(-5deg); 
+  }
+}
+
+@keyframes float-slow {
+  0%, 100% { 
+    transform: translateY(0px) rotate(0deg); 
+  }
+  50% { 
+    transform: translateY(-15px) rotate(3deg); 
+  }
+}
+
+@keyframes pulse {
+  0%, 100% { 
+    opacity: 0.1; 
+    transform: scale(1); 
+  }
+  50% { 
+    opacity: 0.2; 
+    transform: scale(1.1); 
+  }
+}
+
+.animate-float {
+  animation: float 6s ease-in-out infinite;
+}
+
+.animate-float-delayed {
+  animation: float-delayed 8s ease-in-out infinite 2s;
+}
+
+.animate-float-slow {
+  animation: float-slow 10s ease-in-out infinite 1s;
 }

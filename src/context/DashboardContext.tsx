@@ -1,24 +1,75 @@
-"use client"
-import { createContext, useContext, useState } from "react";
+"use client";
+import { createContext, useContext, useState, useCallback, useMemo, ReactNode } from "react";
+import DashboardContextInterface from "@/interfaces/contextInterfaces/DashboardContextInterface";
 
-import DashBoardContextInterface from "@/interfaces/DashBoardContextInterface";
+// ==================== CONSTANTS ====================
+const CONTEXT_ERROR_MESSAGE = "useDashboard must be used within a DashboardContextProvider";
 
-const DashboardContext = createContext<DashBoardContextInterface>({
-    isSideBarOpen: false,
-    setIsSideBarOpen: () => {},
-});
+// ==================== DEFAULT VALUES ====================
+const DEFAULT_CONTEXT_VALUE: DashboardContextInterface = {
+  isSideBarOpen: false,
+  setIsSideBarOpen: () => {},
+};
 
-export const DashboardContextProvider = ({children}: {children: React.ReactNode}) => { 
-    const [isSideBarOpen, setIsSideBarOpen] = useState(false);
-    return <DashboardContext.Provider value={{isSideBarOpen, setIsSideBarOpen}}>{children}</DashboardContext.Provider>
+// ==================== TYPES ====================
+interface DashboardProviderProps {
+  children: ReactNode;
 }
 
-const useDashboard = ()=>{
-    const context = useContext(DashboardContext);
-    if(!context){
-        throw new Error("useDashboard must be used within a DashboardContextProvider");
-    }
-    return context;
-}
+// ==================== CONTEXT CREATION ====================
+const DashboardContext = createContext<DashboardContextInterface>(DEFAULT_CONTEXT_VALUE);
 
-export default useDashboard
+// ==================== CONTEXT PROVIDER ====================
+export const DashboardContextProvider = ({ children }: DashboardProviderProps) => {
+  // ==================== STATE ====================
+  const [isSideBarOpen, setIsSideBarOpen] = useState<boolean>(false);
+
+  // ==================== SIDEBAR HANDLERS ====================
+  const toggleSidebar = useCallback(() => {
+    setIsSideBarOpen(prev => !prev);
+  }, []);
+
+  const openSidebar = useCallback(() => {
+    setIsSideBarOpen(true);
+  }, []);
+
+  const closeSidebar = useCallback(() => {
+    setIsSideBarOpen(false);
+  }, []);
+
+  // ==================== CONTEXT VALUE ====================
+  const contextValue = useMemo(() => ({
+    // State
+    isSideBarOpen,
+    
+    // State setters
+    setIsSideBarOpen,
+    
+    // Helper methods
+    toggleSidebar,
+    openSidebar,
+    closeSidebar,
+  }), [isSideBarOpen, toggleSidebar, openSidebar, closeSidebar]);
+
+  // ==================== RENDER ====================
+  return (
+    <DashboardContext.Provider value={contextValue}>
+      {children}
+    </DashboardContext.Provider>
+  );
+};
+
+// ==================== CUSTOM HOOK ====================
+const useDashboard = (): DashboardContextInterface => {
+  const context = useContext(DashboardContext);
+  
+  if (!context) {
+    throw new Error(CONTEXT_ERROR_MESSAGE);
+  }
+  
+  return context;
+};
+
+// ==================== EXPORTS ====================
+export { DashboardContext };
+export default useDashboard;
