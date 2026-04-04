@@ -18,8 +18,9 @@ export function Dropdown<T>({
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div className={`relative inline-block text-left`}>
+    <div className={`relative inline-block text-left w-full`}>
       <button
+      type="button"
         onClick={() => setIsOpen(!isOpen)}
         className={`flex items-center justify-between w-40 px-4 py-2 text-sm font-medium bg-white border rounded-md shadow-sm hover:bg-gray-50 focus:outline-none ${className}`}
       >

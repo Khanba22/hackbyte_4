@@ -1,7 +1,7 @@
 // Test the sanitization function
 const sanitizeName = (name) => {
   return name
-    .replace(/\s+/g, '') // Remove all spaces
+    .replace(/\s+/g, '') // Remove all snpaces
     .replace(/[^a-zA-Z0-9_]/g, '') // Remove special characters except underscore
     .replace(/^[0-9]/, '_$&'); // Ensure it doesn't start with a number
 };

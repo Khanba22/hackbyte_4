@@ -19,5 +19,6 @@ export interface FlowInterface {
   addEdge: (from: string, to: string, property?: string) => void;
   removeEdge: (id: string) => string;
   onConnect?: (params: Connection) => void;
-  addAuthentication:()=>void
+  addAuthentication:()=>void,
+  generateSchemaFromTemplate:()=>void
 }

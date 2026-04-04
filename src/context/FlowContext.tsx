@@ -15,11 +15,19 @@ import {
   applyEdgeChanges,
   Connection,
   addEdge as reactFlowAddEdge,
+  XYPosition,
 } from "@xyflow/react";
 import { ModelNode } from "@/interfaces/NodeInterfaces/ModelNode";
-import { createNewNode } from "@/utils/createNewNode";
 import { Property } from "@/interfaces/Property";
 import { MetaDataInterface } from "@/interfaces/MetaDataInterface";
+// import testResponse from "@/data/testResponse.json";
+import { Model as CGModel } from "../../codeGenerator/interfaces/Model";
+import { NodeFactory } from "@/classes/Factories/NodeFactory";
+import { generateConstellationSchema } from "@/utils/constellationSchemaAlgo";
+import { getConstellationPositions } from "@/utils/getConsetllationPositions";
+import {testModels} from "../../codeGenerator/test/TestModel"
+import {testMetaData} from "../../codeGenerator/test/TestMetaData"
+
 
 const professionalBackgroundColors = [
   "#1e90ff", // Dodger Blue
@@ -41,10 +49,8 @@ const professionalBackgroundColors = [
   "#ff6b6b", // Coral Red
   "#00a8ff", // Azure Blue
   "#e67e22", // Carrot Orange
-  "#2ecc71"  // Emerald Green
+  "#2ecc71", // Emerald Green
 ];
-
-
 
 const defaultAuthProperties: Property[] = [
   {
@@ -82,13 +88,32 @@ export const FlowContext = createContext<
   metaData: {} as MetaDataInterface,
   updateMetaData: () => {},
   onNodesChange: () => {},
-  addNode: () => {},
+  addNode: () => {
+    const dummyNode: ModelNode = {
+      id: "dummy",
+      position: { x: 0, y: 0 },
+      type: "custom",
+      data: {
+        id: "dummy",
+        label: "Dummy",
+        name: "",
+        properties: [],
+        addProperty: () => {},
+        updateNodeName: () => {},
+        addEdge: () => {},
+        removeProperty: () => {},
+        updateProperty: () => {},
+      },
+    };
+    return dummyNode;
+  },
   removeNode: () => "",
   addEdge: () => {},
   removeEdge: () => "",
   onEdgesChange: () => {},
   onConnect: () => {},
   addAuthentication: () => {},
+  generateSchemaFromTemplate: () => {},
 });
 
 export const FlowContextProvider = ({ children }: { children: ReactNode }) => {
@@ -96,16 +121,42 @@ export const FlowContextProvider = ({ children }: { children: ReactNode }) => {
   const [metaData, setMetaData] = useState<MetaDataInterface>({
     fileStorage: false,
     storageType: "Google Cloud",
+    databaseType: "postgresql",
     authentication: false,
     authenticationMethods: {
       emailPassword: false,
       googleAuth: false,
     },
+    rateLimiterEnabled: false,
+    corsEnabled: false,
+    corsConfig: {
+      allowCredentials: true,
+      allowedHeaders: [],
+      allowedMethods: [],
+      allowedOrigins: [],
+    },
+    rateLimiterConfig: {
+      windowMs: 15 * 60 * 1000,
+      max: 100,
+      standardHeaders: true,
+      skipFailedRequests: false,
+      maxRequests: 100,
+      legacyHeaders: false,
+      message: "Too many requests from this IP, please try again later",
+    },
   });
   const [edges, setEdges] = useState<Edge[]>([]);
+  const nodeFactory = new NodeFactory();
 
   const onNodesChange = useCallback((changes: NodeChange<ModelNode>[]) => {
-    setNodes((prevNodes) => applyNodeChanges<ModelNode>(changes, prevNodes));
+    setNodes((prevNodes) => {
+      let updatedNodes = applyNodeChanges<ModelNode>(changes, prevNodes);
+      // Only apply repulsion if there are at least 2 nodes
+      if (updatedNodes.length > 1) {
+        updatedNodes = applyNodeRepulsion(updatedNodes);
+      }
+      return updatedNodes;
+    });
   }, []);
 
   const onEdgesChange = useCallback((changes: EdgeChange[]) => {
@@ -128,7 +179,6 @@ export const FlowContextProvider = ({ children }: { children: ReactNode }) => {
 
   const addEdge = useCallback((from: string, to: string, property?: string) => {
     const propertyId = `${from}-${property}`;
-    console.log(`Adding Edge from ${from} To ${to} ${propertyId}`);
     if (!from || !to) alert(`Invalid From ${from} TO ${to}`);
     const newEdge: Edge = {
       id: `e${from}-${to}-${Math.random() * 100000}`,
@@ -139,26 +189,57 @@ export const FlowContextProvider = ({ children }: { children: ReactNode }) => {
       style: { stroke: "#0ea5e9" },
       sourceHandle: propertyId,
     };
-    console.log(newEdge);
     setEdges((eds) => [...eds, newEdge]);
   }, []);
 
-  const addNode = useCallback(() => {
+  const addNode = () => {
+    const newNodeId = `${nodes.length + 1}`;
+    const newNode:ModelNode = nodeFactory.generateNode({
+      newNodeId: newNodeId,
+      prevNodes:nodes,
+      theme:professionalBackgroundColors[
+        (nodes.length + 1) % professionalBackgroundColors.length
+      ],
+      addEdge: addEdge,
+      setNodes
+    })
+    
     setNodes((prevNodes: ModelNode[]) => {
-      const newNodeId = `${prevNodes.length + 1}`;
-      const newNode: ModelNode = createNewNode(
-        newNodeId,
-        prevNodes,
-        setNodes,
-        addEdge,
-        `New Node ${prevNodes.length + 1}`,
-        professionalBackgroundColors[
-          (prevNodes.length + 1) % professionalBackgroundColors.length
-        ] // Cycle through colors
-      );
       return [...prevNodes, newNode];
     });
-  }, []);
+  };
+
+  // Utility to generate constellation positions
+
+  const bulkAddNodes = (models: CGModel[]) => {
+    // Generate constellation schema and positions
+    const schema = generateConstellationSchema(models);
+    const positions = getConstellationPositions(schema);
+    const newNodes: ModelNode[] = [];
+    models.forEach((model, index) => {
+      const newNodeId = `${model.name}` || `${index}`;
+      const pos = positions[model.name];
+      const newNode: ModelNode = nodeFactory.generateNode(
+        {
+          newNodeId,
+        prevNodes:[...nodes, ...newNodes],
+        setNodes,
+        addEdge,
+        nodeName:model.name || `New Node ${index}`,
+        theme:
+        professionalBackgroundColors[
+          (newNodes.length + 1) % professionalBackgroundColors.length
+        ],
+        position:pos // <-- pass position here
+        }
+      );
+      newNodes.push(newNode);
+    });
+    setNodes((prevNodes: ModelNode[]) => {
+      return [...prevNodes, ...newNodes];
+    });
+    return newNodes;
+  };
 
   const removeNode = useCallback((id: string) => {
     setNodes((nds) => nds.filter((node) => node.id !== id));
@@ -204,15 +285,17 @@ export const FlowContextProvider = ({ children }: { children: ReactNode }) => {
       // If "User" node does not exist, add it with defaultAuthProperties
       if (!userExists) {
         const newNodeId = `${nodes.length + 1}`;
-        const newNode: ModelNode = createNewNode(
-          newNodeId,
-          nodes,
+        const newNode: ModelNode = nodeFactory.generateNode(
+          {
+            newNodeId,
+          prevNodes:nodes,
           setNodes,
           addEdge,
-          "User",
-          professionalBackgroundColors[
+          nodeName:"User",
+          theme:professionalBackgroundColors[
             nodes.length % professionalBackgroundColors.length
           ]
+          }
         );
         // Add defaultAuthProperties to the new User node
         newNode.data.properties = [
@@ -222,6 +305,23 @@ export const FlowContextProvider = ({ children }: { children: ReactNode }) => {
         return [...updatedNodes, newNode];
       }
       return updatedNodes;
+    });
+  };
+
+  const generateSchemaFromTemplate = async () => {
+    const models = testModels as CGModel[];
+    const metaData = testMetaData;
+    setMetaData(metaData as MetaDataInterface);
+    const newNodes = bulkAddNodes(models);
+    newNodes.forEach((node, index) => {
+      models[index].properties.forEach((property) => {
+        node.data.addProperty(
+          property.name,
+          property.type,
+          property.reference || ""
+        );
+      });
+      node.data.updateProperty(node.data.id, models[index].properties);
     });
   };
 
@@ -240,6 +340,7 @@ export const FlowContextProvider = ({ children }: { children: ReactNode }) => {
         onEdgesChange,
         onConnect,
         addAuthentication,
+        generateSchemaFromTemplate,
       }}
     >
       {children}
@@ -252,3 +353,34 @@ export default FlowContext;
 export const useFlow = () => {
   return useContext(FlowContext);
 };
+
+// Utility: Calculate distance between two points
+function getDistance(a: XYPosition, b: XYPosition) {
+  return Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
+}
+
+// Utility: Repel nodes if they are too close
+function applyNodeRepulsion(nodes: ModelNode[], minDistance = 250) {
+  const newNodes = nodes.map((node) => ({ ...node }));
+  for (let i = 0; i < newNodes.length; i++) {
+    for (let j = i + 1; j < newNodes.length; j++) {
+      const a = newNodes[i];
+      const b = newNodes[j];
+      if (!a.position || !b.position) continue;
+      const dist = getDistance(a.position, b.position);
+      if (dist < minDistance && dist > 0) {
+        // Calculate repulsion vector
+        const dx = b.position.x - a.position.x;
+        const dy = b.position.y - a.position.y;
+        const angle = Math.atan2(dy, dx);
+        const move = (minDistance - dist) / 2;
+        // Move each node away from the other
+        a.position.x -= Math.cos(angle) * move;
+        a.position.y -= Math.sin(angle) * move;
+        b.position.x += Math.cos(angle) * move;
+        b.position.y += Math.sin(angle) * move;
+      }
+    }
+  }
+  return newNodes;
+}

@@ -4,6 +4,13 @@ export interface Model{
     
 }
 
+export enum PropertyTypes{
+  String="String",
+  Number="Number",
+  Boolean="Boolean",
+  
+}
+
 export interface Property {
   name: string;
   type: string;

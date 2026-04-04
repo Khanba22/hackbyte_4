@@ -1,0 +1,52 @@
+[
+  {
+    "taskId": "ANALYTICS-101",
+    "files": [
+      {
+        "filepath": "/src/controllers",
+        "filename": "Analytics.controller.ts",
+        "imports": [
+          "Request",
+          "Response",
+          "AnalyticsService"
+        ],
+        "code": "import { Request, Response } from 'express';\nimport { AnalyticsService } from '../services/AnalyticsService';\n\nexport const getProductPopularity = async (req: Request, res: Response) => {\n    try {\n        const popularityData = await AnalyticsService.calculateProductPopularity();\n        res.status(200).json({ success: true, data: popularityData });\n    } catch (error) {\n        console.error(\"Error fetching product popularity:\", error);\n        res.status(500).json({ success: false, error: error.message });\n    }\n};\n\nexport const getUserActivitySummary = async (req: Request, res: Response) => {\n  try {\n      const activitySummary = await AnalyticsService.generateUserActivitySummary();\n      res.status(200).json({ success: true, data: activitySummary });\n  } catch (error) {\n      console.error(\"Error fetching user activity summary:\", error);\n      res.status(500).json({ success: false, error: error.message });\n  }\n};",
+        "type": "newController",
+        "isExtension": false
+      },
+      {
+        "filepath": "/src/routes",
+        "filename": "analyticsRoutes.ts",
+        "imports": [
+          "Router",
+          "getProductPopularity",
+          "getUserActivitySummary"
+        ],
+        "code": "import { Router } from 'express';\nimport { getProductPopularity, getUserActivitySummary } from '../controllers/Analytics.controller';\n\nconst router = Router();\n\nrouter.get('/product-popularity', getProductPopularity);\nrouter.get('/user-activity-summary', getUserActivitySummary);\n\n// Custom routes requested by the user\n**CUSTOM_ROUTE_CODE**\n\nexport default router;",
+        "type": "newRoute",
+        "isExtension": false
+      },
+      {
+        "filepath": "/src/services",
+        "filename": "AnalyticsService.ts",
+        "imports": [
+          "PrismaClient"
+        ],
+        "code": "import { PrismaClient } from '@prisma/client';\n\nconst prisma = new PrismaClient();\n\nexport class AnalyticsService {\n\n    static async calculateProductPopularity() {\n        // Example: Calculate popularity based on order frequency\n        const productPopularity = await prisma.orderItem.groupBy({\n            by: ['productId'],\n            _count: {\n                productId: 'sum',\n            },\n            orderBy: {\n                _count: {\n                    productId: 'desc',\n                },\n            },\n        });\n\n        return productPopularity.map(item => ({\n            productId: item.productId,\n            orderCount: item._count.productId,\n        }));\n    }\n\n    static async generateUserActivitySummary() {\n      // Example: Summarize user activity based on login frequency or order history\n      const activeUsers = await prisma.user.findMany({\n          where: {\n              orders: {\n                  some: {}\n              }\n          },\n          select: {\n              id: true,\n              email: true,\n              orders: {\n                  select: {\n                      id: true,\n                      createdAt: true\n                  }\n              }\n          }\n      });\n\n      return activeUsers.map(user => ({\n          userId: user.id,\n          userEmail: user.email,\n          orderCount: user.orders.length,\n          lastOrderDate: user.orders.length > 0 ? user.orders[user.orders.length - 1].createdAt : null\n      }));\n  }\n}",
+        "type": "service",
+        "isExtension": false
+      }
+    ],
+    "indexUpdates": {
+      "routeImports": [
+        "analyticsRoutes"
+      ],
+      "routeRegistrations": [
+        "app.use('/analytics', analyticsRoutes);"
+      ]
+    },
+    "dependencies": [
+      "@prisma/client"
+    ]
+  }
+]

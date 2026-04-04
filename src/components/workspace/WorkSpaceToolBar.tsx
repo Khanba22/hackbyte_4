@@ -8,21 +8,17 @@ import { Model } from '@/interfaces/Model';
 
 const WorkSpaceToolBar = () => {
 
-  const {nodes,edges,metaData} = useFlow()
+  const {nodes,metaData} = useFlow()
 
   const handleCodeGeneration = async () => {
-    console.log(JSON.stringify(nodes))
-    console.log(JSON.stringify(edges))
     const models: Model[] = nodes.map(node => ({
       name: node.data.name,
       properties: node.data.properties as Property[],
       options: { timestamps: true }
     }));
-    console.log("models",models);
-    const res = await fetch("/api/node/mongo", {
+    const res = await fetch("/api/generate", {
       method: "POST",
       body: JSON.stringify({
-        projectName:"test-project",
         models,
         metaData
       })

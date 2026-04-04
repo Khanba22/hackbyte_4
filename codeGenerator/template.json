@@ -1,0 +1,202 @@
+
+{
+    "models": [
+        {
+            "name": "User",
+            "properties": [
+                {
+                    "name": "id",
+                    "type": "String",
+                    "required": true,
+                    "unique": true
+                },
+                {
+                    "name": "email",
+                    "type": "String",
+                    "required": true,
+                    "unique": true
+                },
+                {
+                    "name": "name",
+                    "type": "String",
+                    "required": true
+                },
+                {
+                    "name": "applications",
+                    "type": "Reference",
+                    "isArray": true,
+                    "reference": "Application"
+                }
+            ],
+            "options": {
+                "timestamps": true
+            }
+        },
+        {
+            "name": "Admin",
+            "properties": [
+                {
+                    "name": "id",
+                    "type": "String",
+                    "required": true,
+                    "unique": true
+                },
+                {
+                    "name": "email",
+                    "type": "String",
+                    "required": true,
+                    "unique": true
+                },
+                {
+                    "name": "name",
+                    "type": "String",
+                    "required": true
+                },
+                {
+                    "name": "jobs",
+                    "type": "Reference",
+                    "isArray": true,
+                    "reference": "Job"
+                }
+            ],
+            "options": {
+                "timestamps": true
+            }
+        },
+        {
+            "name": "Job",
+            "properties": [
+                {
+                    "name": "id",
+                    "type": "String",
+                    "required": true,
+                    "unique": true
+                },
+                {
+                    "name": "title",
+                    "type": "String",
+                    "required": true
+                },
+                {
+                    "name": "department",
+                    "type": "String",
+                    "required": true
+                },
+                {
+                    "name": "location",
+                    "type": "String",
+                    "required": true
+                },
+                {
+                    "name": "salary",
+                    "type": "Number",
+                    "required": true,
+                    "min": 0
+                },
+                {
+                    "name": "resumeRequired",
+                    "type": "Boolean",
+                    "default": false
+                },
+                 {
+                    "name": "adminId",
+                    "type": "String",
+                    "required": true
+                },
+                {
+                    "name": "applications",
+                    "type": "Reference",
+                    "isArray": true,
+                    "reference": "Application"
+                }
+            ],
+            "options": {
+                "timestamps": true
+            }
+        },
+        {
+            "name": "Application",
+            "properties": [
+                {
+                    "name": "id",
+                    "type": "String",
+                    "required": true,
+                    "unique": true
+                },
+                {
+                    "name": "name",
+                    "type": "String",
+                    "required": true
+                },
+                {
+                    "name": "email",
+                    "type": "String",
+                    "required": true
+                },
+                {
+                    "name": "resume",
+                    "type": "File"
+                },
+                {
+                    "name": "status",
+                    "type": "String",
+                    "enum": [
+                        "Pending",
+                        "Accepted",
+                        "Rejected",
+                        "On Hold"
+                    ],
+                    "default": "Pending"
+                },
+                {
+                    "name": "jobId",
+                    "type": "String",
+                    "required": true
+                },
+                {
+                    "name": "userId",
+                    "type": "String",
+                    "required": true
+                }
+            ],
+            "options": {
+                "timestamps": true
+            }
+        }
+    ],
+    "metaData": {
+        "authentication": true,
+        "authenticationMethods": {
+            "emailPassword": true,
+            "googleAuth": false
+        },
+        "fileStorage": true,
+        "databaseType": "postgresql",
+        "storageType": "AWS S3",
+        "rateLimiterEnabled": true,
+        "rateLimiterConfig": {
+            "windowMs": 60000,
+            "maxRequests": 100,
+             "max": 100,
+            "standardHeaders": true,
+            "legacyHeaders": false
+        },
+        "corsEnabled": true,
+        "corsConfig": {
+            "allowedMethods": [
+                "GET",
+                "POST",
+                "PUT",
+                "DELETE"
+            ],
+            "allowedHeaders": [
+                "Content-Type",
+                "Authorization"
+            ],
+            "allowedOrigins": [
+                "*"
+            ],
+            "allowCredentials": false
+        }
+    }
+}

@@ -1,0 +1,13 @@
+export const exampleEnv:string = `
+PORT=4000
+NODE_ENV=development
+DATABASE_URL=your-database-url_here
+CORS_ORIGIN=http://localhost:3000
+JWT_SECRET=your_very_secure_jwt_secret_key_change_in_production
+JWT_EXPIRES_IN=1d
+SESSION_SECRET=your_very_secure_session_secret_change_in_production
+SESSION_DURATION=86400000
+GOOGLE_CLIENT_ID=your_google_client_id
+GOOGLE_CLIENT_SECRET=your_google_client_secret
+{{storageENVS}}
+`

@@ -108,8 +108,8 @@ const PropertyCard = ({
     min: false,
     max: false,
 
-    // ObjectId properties
-    reference: property.type === "ObjectId",
+    // Reference properties
+    reference: property.type === "Reference",
   });
 
   // Toggle a specific field's visibility
@@ -255,8 +255,8 @@ const PropertyCard = ({
     </>
   );
 
-  // Function to render fields for ObjectId properties
-  const renderObjectIdFields = () => (
+  // Function to render fields for Reference properties
+  const renderReferenceFields = () => (
     <>
       <FieldToggle field="reference" label="Reference Model" disabled={true} />
       {show.reference && (
@@ -333,8 +333,8 @@ const PropertyCard = ({
       case "Number":
         jsx = renderNumberFields();
         break;
-      case "ObjectId":
-        jsx = renderObjectIdFields();
+      case "Reference":
+        jsx = renderReferenceFields();
         break;
       case "Array":
         jsx = renderArrayFields();
@@ -371,6 +371,7 @@ const PropertyCard = ({
     };
 
     setShow((prev) => ({ ...prev, ...fieldsToShow }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [property.name]); // Only run when property name changes (new property)
 
   // Property connection handle ID
@@ -379,8 +380,8 @@ const PropertyCard = ({
 
   return (
     <div className="mb-2 bg-white rounded-lg border border-gray-100 shadow-sm overflow-hidden transition-all duration-200 hover:shadow-md relative">
-      {/* Add Handle to each property that is ObjectId type */}
-      {property.type === "ObjectId" && (
+      {/* Add Handle to each property that is Reference type */}
+      {property.type === "Reference" && (
         <Handle
           id={propertyId}
           type="source"
