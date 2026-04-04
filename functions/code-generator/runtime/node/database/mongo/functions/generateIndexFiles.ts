@@ -12,7 +12,7 @@ import helmet from 'helmet';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
-import { createAuthMiddleware } from './src/middlewares/auth.middleware';
+import { authMiddleware } from './src/middlewares/authMiddleware';  
 import path from 'path';
 import fs from 'fs';
 import winston from 'winston';
@@ -62,11 +62,6 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
 
-const { sessionMiddleware } = createAuthMiddleware({
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1d',
-  sessionDuration: parseInt(process.env.SESSION_DURATION || '86400000'),
-});
-app.use(sessionMiddleware);
 
 app.get('/health', (req, res) => {
   res.status(200).json({
@@ -78,7 +73,8 @@ app.get('/health', (req, res) => {
 
 ${MongoDBModels.map((model) => {
   const sanitizedModelName = sanitizeName(model.name);
-  return `app.use('/${sanitizedModelName.toLowerCase()}', ${metaData?.authentication ? ", verifyToken" : ""} ${sanitizedModelName}Routes);`;
+  console.log(`Adding routes for ${sanitizedModelName} with authentication: ${metaData?.authentication ? "Yes" : "No"}`);
+  return `app.use('/${sanitizedModelName.toLowerCase()}', ${metaData?.authentication ? "authMiddleware, " : ""}${sanitizedModelName}Routes);`;
 }).join("\n")}
 
 app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -114,7 +110,7 @@ const generateEnvFile = (): string => {
 PORT=4000
 NODE_ENV=development
 
-MONGO_DB_URI=mongodb://localhost:27017/auth-example
+DATABASE_URL=your-database-url_here
 
 CORS_ORIGIN=http://localhost:3000
 

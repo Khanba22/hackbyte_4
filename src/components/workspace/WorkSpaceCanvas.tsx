@@ -43,7 +43,7 @@ function WorkSpaceCanvas() {
         nodeTypes={nodeTypes}
       >
         <Controls showInteractive={false} />
-        <MiniMap position="top-left" bgColor='orange' />
+        <MiniMap position="top-left" bgColor='#151515' />
         <Background color="black" gap={16} />
         <Panel position="top-right">
           <button 

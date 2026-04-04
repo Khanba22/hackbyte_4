@@ -39,10 +39,44 @@ export interface MongoDBModel {
     private config: PrismaConfig;
     private models: MongoDBModel[];
     private enums: Set<string> = new Set();
+    private relationMap: Map<string, Map<string, { isArray: boolean; required: boolean }>> = new Map();
   
     constructor(models: MongoDBModel[], config: PrismaConfig) {
       this.models = models;
       this.config = config;
+      this.buildRelationMap();
+    }
+  
+    private buildRelationMap(): void {
+      // Build a map of all relations for generating opposite relations
+      this.models.forEach(model => {
+        const modelName = sanitizePrismaModelName(model.name);
+        if (!this.relationMap.has(modelName)) {
+          this.relationMap.set(modelName, new Map());
+        }
+  
+        model.properties.forEach(property => {
+          if (property.reference && property.reference !== '') {
+            const targetModel = sanitizePrismaModelName(property.reference);
+            const isArray = property.isArray || false;
+            const required = property.required || false;
+  
+            // Store the relation
+            this.relationMap.get(modelName)!.set(targetModel, { isArray, required });
+  
+            // Initialize target model if not exists
+            if (!this.relationMap.has(targetModel)) {
+              this.relationMap.set(targetModel, new Map());
+            }
+          }
+        });
+      });
+    }
+  
+    private getOppositeRelationName(modelName: string, targetModelName: string): string {
+      // Generate a sensible name for the opposite relation
+      // Convert model name to camelCase for the relation field
+      return targetModelName.charAt(0).toLowerCase() + targetModelName.slice(1);
     }
   
     private mapTypeToDatabase(type: string, database: string): string {
@@ -149,14 +183,14 @@ export interface MongoDBModel {
       if (property.default !== undefined && property.default !== '') {
         if (typeof property.default === 'string') {
           if (property.default === 'now()' || property.default === 'autoincrement()') {
-            attributes.push(@default(${property.default}));
+            attributes.push(`@default(${property.default})`);
           } else {
-            attributes.push(@default("${property.default}"));
+            attributes.push(`@default("${property.default}")`);
           }
         } else if (typeof property.default === 'boolean') {
-          attributes.push(@default(${property.default}));
+          attributes.push(`@default(${property.default})`);
         } else if (typeof property.default === 'number') {
-          attributes.push(@default(${property.default}));
+          attributes.push(`@default(${property.default})`);
         }
       }
   
@@ -177,7 +211,7 @@ export interface MongoDBModel {
       if (this.config.database === 'mongodb' && property.name !== 'id') {
         const mapName = property.name.replace(/([A-Z])/g, '_$1').toLowerCase();
         if (mapName !== property.name) {
-          attributes.push(@map("${mapName}"));
+          attributes.push(`@map("${mapName}")`);
         }
       }
   
@@ -206,20 +240,28 @@ export interface MongoDBModel {
       if (property.reference && property.reference !== '') {
         // This is a relation field
         const sanitizedReference = sanitizePrismaModelName(property.reference);
-        const relationType = property.isArray ? ${sanitizedReference}[] : sanitizedReference;
-        const attributes = this.generateFieldAttributes(property);
+        const isArray = property.isArray || false;
+        const relationType = isArray ? `${sanitizedReference}[]` : sanitizedReference;
         
-        // For foreign key references
-        if (property.type === 'ObjectId') {
-          const foreignKeyField = ${fieldName}Id;
+        // For one-to-one relations (isArray = false), we need a foreign key with @unique
+        if (!isArray && property.type === 'ObjectId') {
+          const foreignKeyField = `${fieldName}Id`;
           const foreignKeyType = this.mapTypeToDatabase('String', this.config.database);
           const foreignKeyOptional = !property.required ? '?' : '';
+          const uniqueAttribute = property.required ? ' @unique' : '';
           
-          return `  ${foreignKeyField} ${foreignKeyType}${foreignKeyOptional}${attributes}\n` +
+          return `  ${foreignKeyField} ${foreignKeyType}${foreignKeyOptional}${uniqueAttribute}\n` +
                  `  ${fieldName} ${relationType}${property.required ? '' : '?'} @relation(fields: [${foreignKeyField}], references: [id])`;
-        } else {
-          return `  ${fieldName} ${relationType}${property.required ? '' : '?'}${attributes}`;
         }
+        
+        // For one-to-many relations (isArray = true), no foreign key needed in this model
+        // The foreign key will be added to the target model as an opposite relation
+        if (isArray) {
+          return `  ${fieldName} ${relationType} @relation("${this.getOppositeRelationName(sanitizedReference, sanitizePrismaModelName(property.reference))}")`;
+        }
+        
+        // For other relation types
+        return `  ${fieldName} ${relationType}${property.required ? '' : '?'}`;
       }
   
       // Handle enums
@@ -260,7 +302,7 @@ export interface MongoDBModel {
       this.generateEnums(model.properties);
   
       const sanitizedModelName = sanitizePrismaModelName(model.name);
-      let modelString = model ${sanitizedModelName} {\n;
+      let modelString = `model ${sanitizedModelName} {\n`;
       
       // Add ID field
       modelString += this.generateIdField() + '\n';
@@ -271,6 +313,12 @@ export interface MongoDBModel {
           modelString += this.generateField(property) + '\n';
         }
       });
+  
+      // Add opposite relations
+      const oppositeRelations = this.generateOppositeRelations(sanitizedModelName);
+      if (oppositeRelations.length > 0) {
+        modelString += '\n' + oppositeRelations.join('\n') + '\n';
+      }
   
       // Add timestamps if enabled
       if (model.options?.timestamps) {
@@ -293,6 +341,37 @@ export interface MongoDBModel {
       return modelString;
     }
   
+    private generateOppositeRelations(modelName: string): string[] {
+      const oppositeRelations: string[] = [];
+      
+      // Find all models that reference this model
+      this.relationMap.forEach((relations, sourceModelName) => {
+        if (sourceModelName === modelName) return; // Skip self-references
+        
+        relations.forEach((relation, targetModelName) => {
+          if (targetModelName === modelName) {
+            // This model is referenced by sourceModelName
+            const relationName = this.getOppositeRelationName(modelName, sourceModelName);
+            const isArray = relation.isArray;
+            const relationType = isArray ? `${sourceModelName}[]` : sourceModelName;
+            
+            // For one-to-one relations, we need to add the foreign key and relation
+            if (!isArray) {
+              // Add the foreign key field
+              oppositeRelations.push(`  ${relationName}Id String? @unique`);
+              // Add the relation field
+              oppositeRelations.push(`  ${relationName} ${relationType}? @relation(fields: [${relationName}Id], references: [id])`);
+            } else {
+              // For one-to-many relations, just add the relation field (no foreign key needed here)
+              oppositeRelations.push(`  ${relationName} ${relationType} @relation("${this.getOppositeRelationName(sourceModelName, modelName)}")`);
+            }
+          }
+        });
+      });
+      
+      return oppositeRelations;
+    }
+  
     private generateEnumDefinitions(): string {
       let enumString = '';
       
@@ -300,7 +379,7 @@ export interface MongoDBModel {
         model.properties.forEach(property => {
           if (property.enum && property.enum.length > 0) {
             const enumName = this.getEnumName(property.name);
-            enumString += enum ${enumName} {\n;
+            enumString += `enum ${enumName} {\n`;
             
             property.enum.forEach(value => {
               if (typeof value === 'string') {
@@ -333,11 +412,11 @@ export interface MongoDBModel {
     url      = ${databaseUrl}`;
   
       if (this.config.shadowDatabaseUrl) {
-        header += \n  shadowDatabaseUrl = ${this.config.shadowDatabaseUrl};
+        header += `\n  shadowDatabaseUrl = ${this.config.shadowDatabaseUrl}`;
       }
   
       if (this.config.directUrl) {
-        header += \n  directUrl = ${this.config.directUrl};
+        header += `\n  directUrl = ${this.config.directUrl}`;
       }
   
       header += '\n}\n\n';
@@ -434,7 +513,15 @@ export interface MongoDBModel {
     //         "type": "ObjectId",
     //         "reference": "Product",
     //         "required": true,
-    //         "unique": false
+    //         "unique": false,
+    //         "isArray": false
+    //       },
+    //       {
+    //         "name": "orders",
+    //         "type": "ObjectId",
+    //         "reference": "Order",
+    //         "required": false,
+    //         "isArray": true
     //       }
     //     ],
     //     "options": {
@@ -460,14 +547,35 @@ export interface MongoDBModel {
     //     "options": {
     //       "timestamps": true
     //     }
+    //   },
+    //   {
+    //     "name": "Order",
+    //     "properties": [
+    //       {
+    //         "name": "orderNumber",
+    //         "type": "String",
+    //         "reference": "",
+    //         "required": true
+    //       },
+    //       {
+    //         "name": "user",
+    //         "type": "ObjectId",
+    //         "reference": "User",
+    //         "required": true,
+    //         "isArray": false
+    //       }
+    //     ],
+    //     "options": {
+    //       "timestamps": true
+    //     }
     //   }
     // ];
-  
+
     const config: PrismaConfig = {
       database: 'postgresql',
       databaseUrl: 'env("DATABASE_URL")'
     };
-  
+
     return generatePrismaSchema(exampleModels, config);
   }
   
@@ -475,3 +583,76 @@ export interface MongoDBModel {
   console.log("Generated Prisma Schema:");
   // console.log("=".repeat(50));
   // console.log(exampleUsage(exampleModels));
+
+  // Test function to demonstrate the new relation handling
+  export function testRelationHandling(): string {
+    const testModels: MongoDBModel[] = [
+      {
+        name: "User",
+        properties: [
+          {
+            name: "name",
+            type: "String",
+            required: true
+          },
+          {
+            name: "profile",
+            type: "ObjectId",
+            reference: "Profile",
+            required: true,
+            isArray: false
+          },
+          {
+            name: "orders",
+            type: "ObjectId",
+            reference: "Order",
+            required: false,
+            isArray: true
+          }
+        ],
+        options: {
+          timestamps: true
+        }
+      },
+      {
+        name: "Profile",
+        properties: [
+          {
+            name: "bio",
+            type: "String",
+            required: false
+          }
+        ],
+        options: {
+          timestamps: true
+        }
+      },
+      {
+        name: "Order",
+        properties: [
+          {
+            name: "orderNumber",
+            type: "String",
+            required: true
+          },
+          {
+            name: "user",
+            type: "ObjectId",
+            reference: "User",
+            required: true,
+            isArray: false
+          }
+        ],
+        options: {
+          timestamps: true
+        }
+      }
+    ];
+
+    const config: PrismaConfig = {
+      database: 'postgresql',
+      databaseUrl: 'env("DATABASE_URL")'
+    };
+
+    return generatePrismaSchema(testModels, config);
+  }

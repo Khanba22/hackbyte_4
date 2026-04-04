@@ -51,7 +51,6 @@ if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db`
       for (const [filename, content] of Object.entries(indexFiles)) {
         zip.file(filename, content);
       }
-
       // Create code files under src/
       for (const model of models) {
         const sanitizedModelName = sanitizeName(model.name);
@@ -112,7 +111,7 @@ if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db`
     };
 
     // Create index files
-    const indexFiles = generateIndexFilesCode(models, "output");
+    const indexFiles = generateIndexFilesCode(models, "output",metaData);
 
     const servicesCodes = generateServices(metaData as MetaDataInterface);
     for (const [filename, content] of Object.entries(servicesCodes)) {
