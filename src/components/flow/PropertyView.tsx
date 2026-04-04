@@ -1,15 +1,10 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import { Handle, Position } from "@xyflow/react";
-import {
-  ChevronRight,
-  Settings,
-  Trash2,
-} from "lucide-react";
+import { ChevronRight, Settings, Trash2 } from "lucide-react";
 import { useFlow } from "@/context/FlowContext";
 import { Property } from "@/interfaces/Property";
-import { CustomNode as CNode } from "@/interfaces/CustomNode";
-
+import { ModelNode } from "@/interfaces/NodeInterfaces/ModelNode";
 
 interface PropertyViewProps {
   properties: Property[];
@@ -19,12 +14,14 @@ interface PropertyViewProps {
 
 // Toggle component with improved styling
 const Toggle = ({
+  disabled,
   label,
   checked,
   onChange,
 }: {
   label: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: () => void;
 }) => (
   <label
@@ -33,25 +30,24 @@ const Toggle = ({
   >
     <div
       className={`w-8 h-4 rounded-full transition-colors duration-200 flex items-center ${
-        checked ? "bg-blue-500" : "bg-gray-300"
+        disabled || checked ? "bg-blue-500" : "bg-gray-300"
       }`}
     >
       <div
         className={`w-3 h-3 rounded-full bg-white transform transition-transform duration-200 shadow-sm ${
-          checked ? "translate-x-4" : "translate-x-1"
+          disabled || checked ? "translate-x-4" : "translate-x-1"
         }`}
       ></div>
     </div>
     <span
       className={`group-hover:text-blue-600 transition-colors duration-200 ${
-        checked ? "text-blue-600 font-medium" : "text-gray-500"
+        disabled || checked ? "text-blue-600 font-medium" : "text-gray-500"
       }`}
     >
       {label}
     </span>
   </label>
 );
-
 
 const PropertyView = ({
   properties,
@@ -93,7 +89,7 @@ const PropertyCard = ({
   nodeId: string;
   handleUpdateProperty: (newProp: Property) => void;
   handleDeleteProperty: (propName: string) => void;
-  nodes: CNode[];
+  nodes: ModelNode[];
 }) => {
   const [expanded, setExpanded] = useState(false);
 
@@ -141,16 +137,19 @@ const PropertyCard = ({
 
   // Field toggle with label component
   const FieldToggle = ({
+    disabled,
     field,
     label,
   }: {
     field: keyof typeof show;
     label: string;
+    disabled?: boolean;
   }) => (
     <div className="flex items-center mt-3 border-t border-gray-100 pt-3">
       <Toggle
+        disabled={disabled}
         label={label}
-        checked={!!show[field as keyof typeof show]}
+        checked={!!show[field as keyof typeof show] || !!disabled}
         onChange={() => toggleField(field)}
       />
     </div>
@@ -259,10 +258,11 @@ const PropertyCard = ({
   // Function to render fields for ObjectId properties
   const renderObjectIdFields = () => (
     <>
-      <FieldToggle field="reference" label="Reference Model" />
+      <FieldToggle field="reference" label="Reference Model" disabled={true} />
       {show.reference && (
         <div className="mt-2 ml-6">
           <select
+            disabled
             value={property.reference || ""}
             onChange={(e) =>
               handleUpdateProperty({
@@ -270,9 +270,9 @@ const PropertyCard = ({
                 reference: e.target.value || undefined,
               })
             }
-            className="text-xs p-1.5 border border-gray-200 rounded w-full bg-white focus:ring-2 focus:ring-blue-100 focus:border-blue-400 outline-none"
+            className="text-xs disabled:bg-gray-300 p-1.5 border border-gray-200 rounded w-full bg-white focus:ring-2 focus:ring-blue-100 focus:border-blue-400 outline-none"
           >
-            <option value="">Select Reference</option>
+            {/* <option value="">Select Reference</option> */}
             {nodes.map((node) => (
               <option key={node.id} value={node.data.name}>
                 {node.data.name}
@@ -325,28 +325,37 @@ const PropertyCard = ({
 
   // Function to render type-specific property fields
   const renderTypeSpecificFields = () => {
+    let jsx = null;
     switch (property.type) {
       case "String":
-        return renderStringFields();
+        jsx = renderStringFields();
+        break;
       case "Number":
-        return renderNumberFields();
+        jsx = renderNumberFields();
+        break;
       case "ObjectId":
-        return renderObjectIdFields();
+        jsx = renderObjectIdFields();
+        break;
       case "Array":
-        return renderArrayFields();
+        jsx = renderArrayFields();
+        break;
       default:
-        return null;
+        jsx = null;
     }
+    if (property.isArray)
+      jsx = (
+        <>
+          {jsx}
+          {renderArrayFields()}
+        </>
+      );
+    return jsx;
   };
 
   // Determine if enum should be shown (not for arrays and objects)
-  const showEnumOption = ![
-    "Array",
-    "Map",
-    "Mixed",
-    "Buffer",
-    "Object",
-  ].includes(property.type);
+  const showEnumOption = !["Boolean", "Date"].includes(property.type);
+  const showUniqueOption = !["Boolean", "Date"].includes(property.type);
+  const showDefaultOption = !["Date"].includes(property.type);
 
   // Update visible fields on initial render based on existing property values
   useEffect(() => {
@@ -372,7 +381,7 @@ const PropertyCard = ({
     <div className="mb-2 bg-white rounded-lg border border-gray-100 shadow-sm overflow-hidden transition-all duration-200 hover:shadow-md relative">
       {/* Add Handle to each property that is ObjectId type */}
       {property.type === "ObjectId" && (
-          <Handle
+        <Handle
           id={propertyId}
           type="source"
           position={Position.Left}
@@ -410,6 +419,12 @@ const PropertyCard = ({
                   Required
                 </span>
               )}
+
+              {property.match && (
+                <span className="px-1.5 py-0.5 bg-purple-100 text-red-700 rounded">
+                  Regex
+                </span>
+              )}
               {property.unique && (
                 <span className="px-1.5 py-0.5 bg-purple-100 text-purple-700 rounded">
                   Unique
@@ -418,6 +433,11 @@ const PropertyCard = ({
               {property.isArray && (
                 <span className="px-1.5 py-0.5 bg-green-100 text-green-700 rounded">
                   Array
+                </span>
+              )}
+              {property.enum && (
+                <span className="px-1.5 py-0.5 bg-purple-100 text-pink-700 rounded">
+                  Enum
                 </span>
               )}
             </div>
@@ -461,7 +481,8 @@ const PropertyCard = ({
                 })
               }
             />
-            <Toggle
+            {
+              showUniqueOption && <Toggle
               label="Unique"
               checked={!!property.unique}
               onChange={() =>
@@ -471,6 +492,7 @@ const PropertyCard = ({
                 })
               }
             />
+            }
             <Toggle
               label="Array"
               checked={!!property.isArray}
@@ -487,24 +509,50 @@ const PropertyCard = ({
           {renderTypeSpecificFields()}
 
           {/* Default value */}
-          <FieldToggle field="default" label="Default Value" />
-          {show.default && (
-            <div className="mt-2 ml-6">
-              <input
-                type="text"
-                value={
-                  property.default !== undefined ? String(property.default) : ""
-                }
-                onChange={(e) =>
-                  handleUpdateProperty({
-                    ...property,
-                    default: e.target.value || undefined,
-                  })
-                }
-                placeholder="Default value"
-                className="text-xs p-1.5 border border-gray-200 rounded w-full bg-white focus:ring-2 focus:ring-blue-100 focus:border-blue-400 outline-none"
-              />
-            </div>
+          {showDefaultOption && (
+            <>
+              <FieldToggle field="default" label="Default Value" />
+              {show.default && (
+                <div className="mt-2 ml-6">
+                  {property.type === "Boolean" ? (
+                    <select
+                      value={
+                        property.default !== undefined
+                          ? String(property.default)
+                          : ""
+                      }
+                      onChange={(e) => {
+                        handleUpdateProperty({
+                          ...property,
+                          default: e.target.value,
+                        });
+                      }}
+                      className="text-xs p-1.5 border border-gray-200 rounded w-full bg-white focus:ring-2 focus:ring-blue-100 focus:border-blue-400 outline-none"
+                    >
+                      <option value="true">True</option>
+                      <option value="false">False</option>
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      value={
+                        property.default !== undefined
+                          ? String(property.default)
+                          : ""
+                      }
+                      onChange={(e) => {
+                        handleUpdateProperty({
+                          ...property,
+                          default: e.target.value,
+                        });
+                      }}
+                      placeholder="Default value"
+                      className="text-xs p-1.5 border border-gray-200 rounded w-full bg-white focus:ring-2 focus:ring-blue-100 focus:border-blue-400 outline-none"
+                    />
+                  )}
+                </div>
+              )}
+            </>
           )}
 
           {/* Enum input - only for appropriate types */}
@@ -519,10 +567,7 @@ const PropertyCard = ({
                     onChange={(e) =>
                       handleUpdateProperty({
                         ...property,
-                        enum: e.target.value
-                          .split(",")
-                          .map((v) => v.trim())
-                          .filter(Boolean),
+                        enum: e.target.value.split(",").map((v) => v.trim()),
                       })
                     }
                     placeholder="Value1, Value2, Value3"
@@ -538,4 +583,4 @@ const PropertyCard = ({
   );
 };
 
-export default PropertyView
+export default PropertyView;

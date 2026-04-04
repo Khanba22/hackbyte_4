@@ -1,6 +1,6 @@
 
-import { Model } from "../../../interfaces/Model";
-import { Property } from "../../../interfaces/Model";
+import { Model } from "@/interfaces/Property";
+import { Property } from "@/interfaces/Property";
 export interface MongoDBModel extends Model {
   name: string;
   properties: Property[];

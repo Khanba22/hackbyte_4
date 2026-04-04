@@ -13,7 +13,7 @@ import {
 // Import React Flow styles
 import '@xyflow/react/dist/style.css';
 import { useFlow } from '@/context/FlowContext';
-import CustomNode from '../flow/CustomNode';
+import ModelNode from '../flow/CustomNodes/ModelNode';
  
 // Node origin to be in the center of a node
 const nodeOrigin: NodeOrigin = [0.5, 0.5];
@@ -22,7 +22,7 @@ const defaultEdgeOptions = { style: connectionLineStyle, type: 'default' };
 
 // Define the node types
 const nodeTypes = {
-  custom: CustomNode
+  custom: ModelNode
 };
  
 function WorkSpaceCanvas() {

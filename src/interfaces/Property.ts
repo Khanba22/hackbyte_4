@@ -1,16 +1,23 @@
+export interface Model{
+    name: string;
+    properties: Property[];
+    
+}
+
 export interface Property {
-  name: string | undefined;
+  name: string;
   type: string;
   required?: boolean;
-  unique?: boolean;
   isArray?: boolean;
+  reference?: string;
+  unique?: boolean;
+  enum?: unknown[];
+  schema?: Property[];
+  default?: unknown;
+  index?: boolean;
   min?: number;
   max?: number;
-  default?: unknown;
-  minLength?:number;
-  maxLength?:number;
   match?: string;
-  enum?: string[];
-  reference?: string;
-  schema?: Property[];
+  minLength?: number;
+  maxLength?: number;
 }

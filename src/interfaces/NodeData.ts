@@ -8,6 +8,7 @@ export interface NodeData {
   label: string;
   name: string;
   properties: Property[];
+  theme?:string;
   allModels?: unknown[];
   updateNodeName?: (nodeId: string, name: string) => void;
   addProperty?: (name:string,type:string,reference:string) => void;

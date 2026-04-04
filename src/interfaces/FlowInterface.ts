@@ -4,16 +4,20 @@ import {
   OnNodesChange,
   OnEdgesChange,
 } from '@xyflow/react';
-import { CustomNode } from '@/interfaces/CustomNode'; // Adjust path to where you defined it
+import { ModelNode } from '@/interfaces/NodeInterfaces/ModelNode'; // Adjust path to where you defined it
+import { MetaDataInterface } from './MetaDataInterface';
 
 export interface FlowInterface {
-  nodes: CustomNode[];
+  nodes: ModelNode[];
+  metaData:MetaDataInterface;
+  updateMetaData:(metaData:MetaDataInterface)=>void;
   edges: Edge[];
-  onNodesChange: OnNodesChange<CustomNode>;
+  onNodesChange: OnNodesChange<ModelNode>;
   onEdgesChange: OnEdgesChange;
   addNode: () => void;
   removeNode: (id: string) => string;
   addEdge: (from: string, to: string, property?: string) => void;
   removeEdge: (id: string) => string;
   onConnect?: (params: Connection) => void;
+  addAuthentication:()=>void
 }

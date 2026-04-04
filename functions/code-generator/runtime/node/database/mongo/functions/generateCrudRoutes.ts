@@ -1,23 +1,26 @@
 import { MongoDBModel } from "../interfaces/MongoDBModel"
+import { MetaDataInterface } from "@/interfaces/MetaDataInterface";
+import { sanitizeName } from "../../../utils/sanitizeName";
 
+export const generateCrudRoutes = (MongoDBModel:MongoDBModel,metaData?:MetaDataInterface)=>{
+  console.log(metaData)
 
+  const sanitizedModelName = sanitizeName(MongoDBModel.name);
 
-
-export const generateCrudRoutes = (MongoDBModel:MongoDBModel)=>{
     const res = 
 `import express from 'express';
 const router = express.Router();
-import {create${MongoDBModel.name}, get${MongoDBModel.name}, update${MongoDBModel.name}, delete${MongoDBModel.name}, getAll${MongoDBModel.name}} from '../controllers/${MongoDBModel.name}';
+import {create${sanitizedModelName}, get${sanitizedModelName}, update${sanitizedModelName}, delete${sanitizedModelName}, getAll${sanitizedModelName}} from '../controllers/${sanitizedModelName}';
 
 // Create
-router.post('/', create${MongoDBModel.name});
+router.post('/', create${sanitizedModelName});
 // Read
-router.get('/:id', get${MongoDBModel.name});
-router.get('/', getAll${MongoDBModel.name});
+router.get('/:id', get${sanitizedModelName});
+router.get('/', getAll${sanitizedModelName});
 // Update
-router.put('/:id', update${MongoDBModel.name});
+router.put('/:id', update${sanitizedModelName});
 // Delete
-router.delete('/:id', delete${MongoDBModel.name});
+router.delete('/:id', delete${sanitizedModelName});
 export default router;
     `
     return res;

@@ -1,8 +1,8 @@
+import { MetaDataInterface } from "@/interfaces/MetaDataInterface";
 import { MongoDBModel } from "../interfaces/MongoDBModel";
-import { Property } from "../../../interfaces/Model";
-
+import { Property } from "@/interfaces/Property";
+import { sanitizeName } from "../../../utils/sanitizeName";
 // Extend Property interface to include parentModelName for self-reference checks
-
 
 const indent = (level: number) => "    ".repeat(level);
 
@@ -21,6 +21,7 @@ const shouldExtractNestedSchema = (property: Property): boolean => {
 const generateExtractedSchemas = (model: MongoDBModel): string => {
   let result = "";
   const processedSchemas = new Set<string>();
+  const sanitizedModelName = sanitizeName(model.name);
 
   const extractSchemas = (properties: Property[], parentName: string = "") => {
     properties.forEach((prop) => {
@@ -36,7 +37,7 @@ const generateExtractedSchemas = (model: MongoDBModel): string => {
           }
 
           result += `const ${schemaName} = new Schema(
-${generateNestedSchemaContent(prop.schema!, 1, model.name, `${parentName}${capitalize(prop.name)}`)}
+${generateNestedSchemaContent(prop.schema!, 1, sanitizedModelName, `${parentName}${capitalize(prop.name)}`)}
   ,{ _id: false } // prevents mongoose from adding automatic _id to each ${prop.name}
 );\n\n`;
         }
@@ -58,12 +59,13 @@ const generateNestedSchemaContent = (
   parentPath: string = ""
 ): string => {
   let result = `${indent(level)}{\n`;
+  const sanitizedModelName = sanitizeName(modelName);
 
   schema.forEach((prop, idx) => {
     result += `${indent(level + 1)}${prop.name}: {\n`;
 
-    if (prop.type === "reference") {
-      const isSelfReference = prop.reference === modelName;
+    if (prop.type === "ObjectId") {
+      const isSelfReference = prop.reference === sanitizedModelName;
       result += `${indent(level + 2)}type: mongoose.Schema.Types.ObjectId,\n`;
       result += `${indent(level + 2)}ref: ${isSelfReference ? `"${prop.reference}"` : `"${prop.reference || ""}"`},\n`;
     } else if (shouldExtractNestedSchema(prop)) {
@@ -132,7 +134,7 @@ const addValidators = (property: Property, level = 2): string => {
     result += `${indent(level)}maxLength: ${property.maxLength},\n`;
   if (property.default !== undefined) {
     const val =
-      typeof property.default === "string"
+      property.type === "String"
         ? `'${property.default}'`
         : property.default;
     result += `${indent(level)}default: ${val},\n`;
@@ -143,6 +145,8 @@ const addValidators = (property: Property, level = 2): string => {
 
 const generateSchemaFields = (model: MongoDBModel, level = 1): string => {
   const properties: Property[] = model.properties;
+  const sanitizedModelName = sanitizeName(model.name);
+  
   return properties
     .map((property) => {
       const indentLevel = indent(level);
@@ -156,11 +160,11 @@ const generateSchemaFields = (model: MongoDBModel, level = 1): string => {
           return field;
         }
         
-        field += `[
+        field += `
 ${indent(level + 1)}{
 `;
-        if (property.type === "reference") {
-          const isSelfReference = property.reference === model.name;
+        if (property.type === "ObjectId") {
+          const isSelfReference = property.reference === sanitizedModelName;
           field += `${indent(level + 2)}type: mongoose.Schema.Types.ObjectId,
 ${indent(level + 2)}ref: ${
             isSelfReference
@@ -180,10 +184,10 @@ ${indent(level + 2)}ref: ${
         }
         field += addValidators(property, level + 2);
         field += `${indent(level + 1)}}
-${indentLevel}]`;
+${indentLevel}[]`;
       } else {
-        if (property.type === "reference") {
-          const isSelfReference = property.reference === model.name;
+        if (property.type === "ObjectId") {
+          const isSelfReference = property.reference === sanitizedModelName;
           field += `{
 ${indent(level + 1)}type: mongoose.Schema.Types.ObjectId,
 ${indent(level + 1)}ref: ${
@@ -215,8 +219,10 @@ const generateSchemaCode = (MongoDBModel: MongoDBModel): string => {
   // First generate any extracted nested schemas
   const extractedSchemas = generateExtractedSchemas(MongoDBModel);
   
+  const sanitizedModelName = sanitizeName(MongoDBModel.name);
+  
   let code = extractedSchemas;
-  code += `const ${MongoDBModel.name}Schema = new Schema<${MongoDBModel.name}I>(
+  code += `const ${sanitizedModelName}Schema = new Schema<${sanitizedModelName}I>(
   {
 `;
   code += generateSchemaFields(MongoDBModel, 2);
@@ -229,10 +235,11 @@ const generateSchemaCode = (MongoDBModel: MongoDBModel): string => {
 };
 
 const generateImportsCode = (MongoDBModel: MongoDBModel): string => {
+  const sanitizedModelName = sanitizeName(MongoDBModel.name);
   const references = new Set(
     MongoDBModel.properties
-      .filter((p) => p.type === "reference" && p.reference && p.reference !== MongoDBModel.name)
-      .map((p) => p.reference!)
+      .filter((p) => p.type === "ObjectId" && p.reference && p.reference !== sanitizedModelName)
+      .map((p) => sanitizeName(p.reference!))
   );
   
   if (references.size === 0) {
@@ -244,10 +251,14 @@ const generateImportsCode = (MongoDBModel: MongoDBModel): string => {
     .join("\n");
 };
 
-export const generateModelCode = (MongoDBModel: MongoDBModel): string => {
+export const generateModelCode = (MongoDBModel: MongoDBModel,metaData?:MetaDataInterface): string => {
+  console.log(metaData)
+  
+  const sanitizedModelName = sanitizeName(MongoDBModel.name);
+
   let code = `import mongoose, { Schema, model } from "mongoose";
 
-import { ${MongoDBModel.name}I } from '../interfaces/${MongoDBModel.name}';
+import { ${sanitizedModelName}I } from '../interfaces/${sanitizedModelName}';
 `;
   code += generateImportsCode(MongoDBModel);
   code += `
@@ -255,6 +266,6 @@ import { ${MongoDBModel.name}I } from '../interfaces/${MongoDBModel.name}';
 `;
   code += generateSchemaCode(MongoDBModel);
   code += `
-export default model<${MongoDBModel.name}I>("${MongoDBModel.name}", ${MongoDBModel.name}Schema);`;
+export default model<${sanitizedModelName}I>("${sanitizedModelName}", ${sanitizedModelName}Schema);`;
   return code;
 };

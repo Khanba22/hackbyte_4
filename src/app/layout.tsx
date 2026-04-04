@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import { FlowContextProvider } from "@/context/FlowContext";
+import { ThemeProvider } from "@/context/ThemeContext";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -27,12 +28,16 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased flex flex-col h-screen`}
+        className={`${geistSans.variable} ${geistMono.variable} antialiased flex flex-col min-h-screen`}
       >
-        <FlowContextProvider>
-          <Navbar />
-          <main className="flex-1 overflow-hidden">{children}</main>
-        </FlowContextProvider>
+        <ThemeProvider>
+          <FlowContextProvider>
+            <Navbar />
+            <main className="flex-1 overflow-hidden h-[calc(100vh-3.5rem)]">
+              {children}
+            </main>
+          </FlowContextProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

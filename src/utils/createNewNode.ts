@@ -1,25 +1,32 @@
 import { Property } from "@/interfaces/Property";
 import { SetStateAction } from "react";
-import { CustomNode } from "@/interfaces/CustomNode";
+import { ModelNode } from "@/interfaces/NodeInterfaces/ModelNode";
 
 export const createNewNode = (
   newNodeId: string,
-  prevNodes: CustomNode[],
-  setNodes: React.Dispatch<SetStateAction<CustomNode[]>>,
-  addEdge: (source: string, target: string, property?: string) => void
+  prevNodes: ModelNode[],
+  setNodes: React.Dispatch<SetStateAction<ModelNode[]>>,
+  addEdge: (source: string, target: string, property?: string) => void,
+  nodeName?:string,
+  theme?:string
 ) => {
-  const newNode: CustomNode = {
+  // Generate random position within rectangular range of 200-400 width and height
+  const x = 200 + Math.random() * 1000; // Random x from 200 to 400
+  const y = 0 + Math.random() * 500; // Random y from 200 to 400
+
+  const newNode: ModelNode = {
     id: newNodeId,
     type: "custom",
     position: {
-      x: 500,
-      y: 500,
+      x,
+      y,
     },
     data: {
       id: newNodeId,
-      name: `New Node ${prevNodes.length + 1}`,
-      label: `New Node ${prevNodes.length + 1} Schema`,
+      name: nodeName || `New Node ${prevNodes.length + 1}`,
+      label: nodeName || `New Node ${prevNodes.length + 1} Schema`,
       properties: [],
+      theme,
       addProperty: () => {},
       updateNodeName: () => {},
       removeProperty: () => {},
