@@ -15,7 +15,7 @@ const generateRequestValidation = (MongoDBModel: MongoDBModel, metaData?: MetaDa
   console.log(metaData);
   let res = "";
 
-  res += `const validateRequestBody = (body: any) => {\n`;
+  res += const validateRequestBody = (body: any) => {\n;
   res += `  const errors: Record<string, string> = {};\n`;
   res += `  let isValid = true;\n\n`;
 
@@ -30,7 +30,7 @@ const generateRequestValidation = (MongoDBModel: MongoDBModel, metaData?: MetaDa
 
   res += `  requiredFields.forEach((field) => {\n`;
   res += `    if (!body[field] && body[field] !== 0 && body[field] !== false) {\n`;
-  res += `      errors[field] = \`\${field} is required\`;\n`;
+  res += `      errors[field] = \\${field} is required\;\n`;
   res += `      isValid = false;\n`;
   res += `    }\n`;
   res += `  });\n\n`;
@@ -48,23 +48,23 @@ const generateRequestValidation = (MongoDBModel: MongoDBModel, metaData?: MetaDa
   res += `    if (value !== undefined && value !== null) {\n`;
   res += `      if (isArray) {\n`;
   res += `        if (!Array.isArray(value)) {\n`;
-  res += `          errors[field] = \`\${field} must be an array\`;\n`;
+  res += `          errors[field] = \\${field} must be an array\;\n`;
   res += `          isValid = false;\n`;
   res += `        } else if (type !== 'any') {\n`;
   res += `          const invalidItems = value.filter(item => typeof item !== type);\n`;
   res += `          if (invalidItems.length > 0) {\n`;
-  res += `            errors[field] = \`\${field} must be an array of \${type}\`;\n`;
+  res += `            errors[field] = \\${field} must be an array of \${type}\;\n`;
   res += `            isValid = false;\n`;
   res += `          }\n`;
   res += `        }\n`;
   res += `      } else if (type === 'Date') {\n`;
   res += `        const date = new Date(value);\n`;
   res += `        if (isNaN(date.getTime())) {\n`;
-  res += `          errors[field] = \`\${field} must be a valid date\`;\n`;
+  res += `          errors[field] = \\${field} must be a valid date\;\n`;
   res += `          isValid = false;\n`;
   res += `        }\n`;
   res += `      } else if (type !== 'any' && typeof value !== type) {\n`;
-  res += `        errors[field] = \`\${field} must be a \${type}\`;\n`;
+  res += `        errors[field] = \\${field} must be a \${type}\;\n`;
   res += `        isValid = false;\n`;
   res += `      }\n`;
   res += `    }\n`;
@@ -114,7 +114,7 @@ const generateRequestValidation = (MongoDBModel: MongoDBModel, metaData?: MetaDa
     }
 
     if (property.enum && property.enum.length > 0) {
-      const enumValues = property.enum.map(val => `"${val}"`).join(', ');
+      const enumValues = property.enum.map(val => "${val}").join(', ');
       res += `  // Enum validation for ${property.name}\n`;
       res += `  if (body["${property.name}"] !== undefined) {\n`;
       res += `    const validValues = [${enumValues}];\n`;
@@ -127,7 +127,7 @@ const generateRequestValidation = (MongoDBModel: MongoDBModel, metaData?: MetaDa
   });
 
   res += `  return { isValid, errors };\n`;
-  res += `};\n\n`;
+  res += };\n\n;
 
   return res;
 };
@@ -136,7 +136,7 @@ const generateRequestValidation = (MongoDBModel: MongoDBModel, metaData?: MetaDa
 const generateDataTransformation = (MongoDBModel: MongoDBModel): string => {
   let res = "";
   
-  res += `const transformRequestData = (body: any) => {\n`;
+  res += const transformRequestData = (body: any) => {\n;
   res += `  const transformedData: any = { ...body };\n\n`;
   
   MongoDBModel.properties.forEach((property) => {
@@ -174,7 +174,7 @@ const generateDataTransformation = (MongoDBModel: MongoDBModel): string => {
   res += `  });\n\n`;
   
   res += `  return transformedData;\n`;
-  res += `};\n\n`;
+  res += };\n\n;
   
   return res;
 };
@@ -607,7 +607,7 @@ export const bulkCreate${sanitizedModelName} = async (req: Request, res: Respons
 
     res.status(201).json({
       success: true,
-      message: \`\${result.count} ${sanitizedModelName} records created successfully\`,
+      message: \\${result.count} ${sanitizedModelName} records created successfully\,
       data: { count: result.count }
     });
   } catch (error: unknown) {
@@ -650,7 +650,7 @@ export const bulkDelete${sanitizedModelName} = async (req: Request, res: Respons
 
     res.status(200).json({
       success: true,
-      message: \`\${result.count} ${sanitizedModelName} records deleted successfully\`,
+      message: \\${result.count} ${sanitizedModelName} records deleted successfully\,
       data: { count: result.count }
     });
   } catch (error: unknown) {

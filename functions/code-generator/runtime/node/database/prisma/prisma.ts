@@ -149,14 +149,14 @@ export interface MongoDBModel {
       if (property.default !== undefined && property.default !== '') {
         if (typeof property.default === 'string') {
           if (property.default === 'now()' || property.default === 'autoincrement()') {
-            attributes.push(`@default(${property.default})`);
+            attributes.push(@default(${property.default}));
           } else {
-            attributes.push(`@default("${property.default}")`);
+            attributes.push(@default("${property.default}"));
           }
         } else if (typeof property.default === 'boolean') {
-          attributes.push(`@default(${property.default})`);
+          attributes.push(@default(${property.default}));
         } else if (typeof property.default === 'number') {
-          attributes.push(`@default(${property.default})`);
+          attributes.push(@default(${property.default}));
         }
       }
   
@@ -177,7 +177,7 @@ export interface MongoDBModel {
       if (this.config.database === 'mongodb' && property.name !== 'id') {
         const mapName = property.name.replace(/([A-Z])/g, '_$1').toLowerCase();
         if (mapName !== property.name) {
-          attributes.push(`@map("${mapName}")`);
+          attributes.push(@map("${mapName}"));
         }
       }
   
@@ -206,12 +206,12 @@ export interface MongoDBModel {
       if (property.reference && property.reference !== '') {
         // This is a relation field
         const sanitizedReference = sanitizePrismaModelName(property.reference);
-        const relationType = property.isArray ? `${sanitizedReference}[]` : sanitizedReference;
+        const relationType = property.isArray ? ${sanitizedReference}[] : sanitizedReference;
         const attributes = this.generateFieldAttributes(property);
         
         // For foreign key references
         if (property.type === 'ObjectId') {
-          const foreignKeyField = `${fieldName}Id`;
+          const foreignKeyField = ${fieldName}Id;
           const foreignKeyType = this.mapTypeToDatabase('String', this.config.database);
           const foreignKeyOptional = !property.required ? '?' : '';
           
@@ -260,7 +260,7 @@ export interface MongoDBModel {
       this.generateEnums(model.properties);
   
       const sanitizedModelName = sanitizePrismaModelName(model.name);
-      let modelString = `model ${sanitizedModelName} {\n`;
+      let modelString = model ${sanitizedModelName} {\n;
       
       // Add ID field
       modelString += this.generateIdField() + '\n';
@@ -300,7 +300,7 @@ export interface MongoDBModel {
         model.properties.forEach(property => {
           if (property.enum && property.enum.length > 0) {
             const enumName = this.getEnumName(property.name);
-            enumString += `enum ${enumName} {\n`;
+            enumString += enum ${enumName} {\n;
             
             property.enum.forEach(value => {
               if (typeof value === 'string') {
@@ -333,11 +333,11 @@ export interface MongoDBModel {
     url      = ${databaseUrl}`;
   
       if (this.config.shadowDatabaseUrl) {
-        header += `\n  shadowDatabaseUrl = ${this.config.shadowDatabaseUrl}`;
+        header += \n  shadowDatabaseUrl = ${this.config.shadowDatabaseUrl};
       }
   
       if (this.config.directUrl) {
-        header += `\n  directUrl = ${this.config.directUrl}`;
+        header += \n  directUrl = ${this.config.directUrl};
       }
   
       header += '\n}\n\n';

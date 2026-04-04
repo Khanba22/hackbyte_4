@@ -5,23 +5,23 @@ import { Model } from "@/interfaces/Model";
 import { generateCrudControllers } from "../functions/generateCrudControllers";
 import { generateCrudRoutes } from "../functions/generateCrudRoutes";
 import { generateInterfaceCode } from "../functions/generateInterfaceCode";
-// import { generateModelCode } from "../functions/generateModelCode";
 import { generateIndexFilesCode } from "../functions/generateIndexFiles";
 import { CodeGenerator } from "../../../classes/CodeGenerator";
 import { MetaDataInterface } from "@/interfaces/MetaDataInterface";
 import generateServices from "../functions/generateServices";
 import { prismaStringReturn } from "../../prisma/prisma";
 import { sanitizeName } from "../../../utils/sanitizeName";
+import { generateMiddleware } from "../functions/generateMiddleWare";
 
 export class MongoDBCodeGenerator extends CodeGenerator {
   constructor() {
     super(
       generateIndexFilesCode,
       generateInterfaceCode,
-      // generateModelCode,
       generateCrudControllers,
       generateCrudRoutes,
       generateServices,
+      generateMiddleware,
     );
   }
 
@@ -117,6 +117,11 @@ if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db`
     const servicesCodes = generateServices(metaData as MetaDataInterface);
     for (const [filename, content] of Object.entries(servicesCodes)) {
       await write("src/services", filename, content,true);
+    }
+
+    const middlewareCodes = generateMiddleware(metaData as MetaDataInterface);
+    for (const [filename, content] of Object.entries(middlewareCodes)) {
+      await write("src/middlewares", filename, content,true);
     }
 
     for (const [filename, content] of Object.entries(indexFiles)) {
