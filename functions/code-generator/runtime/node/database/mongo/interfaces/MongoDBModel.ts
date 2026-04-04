@@ -1,5 +1,7 @@
 
-export interface MongoDBModel {
+import { Model } from "../../../interfaces/Model";
+import { Property } from "../../../interfaces/Model";
+export interface MongoDBModel extends Model {
   name: string;
   properties: Property[];
   options?: {
@@ -9,20 +11,3 @@ export interface MongoDBModel {
   };
 }
 
-export interface Property {
-  name: string;
-  type: string;
-  required?: boolean;
-  isArray?: boolean;
-  reference?: string;
-  unique?: boolean;
-  enum?: unknown[];
-  schema?: Property[];
-  default?: unknown;
-  index?: boolean;
-  min?: number;
-  max?: number;
-  match?: string;
-  minLength?: number;
-  maxLength?: number;
-}

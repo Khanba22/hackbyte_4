@@ -1,6 +1,86 @@
-import { MongoDBModel,Property } from "../interfaces/MongoDBModel"
+import { MongoDBModel } from "../interfaces/MongoDBModel";
+import { Property } from "../../../interfaces/Model";
+
+// Extend Property interface to include parentModelName for self-reference checks
+
 
 const indent = (level: number) => "    ".repeat(level);
+
+// Helper to check if a property is a nested schema that should be extracted
+const shouldExtractNestedSchema = (property: Property): boolean => {
+  return (
+    (property.type === "Object" && Array.isArray(property.schema) && property.schema.length > 0) ||
+    (property.isArray === true && 
+     property.type === "Object" && 
+     Array.isArray(property.schema) && 
+     property.schema.length > 0)
+  );
+};
+
+// Generate separate schema definitions for nested objects
+const generateExtractedSchemas = (model: MongoDBModel): string => {
+  let result = "";
+  const processedSchemas = new Set<string>();
+
+  const extractSchemas = (properties: Property[], parentName: string = "") => {
+    properties.forEach((prop) => {
+      if (shouldExtractNestedSchema(prop)) {
+        const schemaName = `${parentName}${capitalize(prop.name)}Schema`;
+
+        if (!processedSchemas.has(schemaName)) {
+          processedSchemas.add(schemaName);
+
+          // Recursively extract nested properties before defining this schema
+          if (Array.isArray(prop.schema)) {
+            extractSchemas(prop.schema, `${parentName}${capitalize(prop.name)}`);
+          }
+
+          result += `const ${schemaName} = new Schema(
+${generateNestedSchemaContent(prop.schema!, 1, model.name, `${parentName}${capitalize(prop.name)}`)}
+  ,{ _id: false } // prevents mongoose from adding automatic _id to each ${prop.name}
+);\n\n`;
+        }
+      }
+    });
+  };
+
+  extractSchemas(model.properties, "");
+  return result;
+};
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+
+const generateNestedSchemaContent = (
+  schema: Property[],
+  level = 2,
+  modelName: string = "",
+  parentPath: string = ""
+): string => {
+  let result = `${indent(level)}{\n`;
+
+  schema.forEach((prop, idx) => {
+    result += `${indent(level + 1)}${prop.name}: {\n`;
+
+    if (prop.type === "reference") {
+      const isSelfReference = prop.reference === modelName;
+      result += `${indent(level + 2)}type: mongoose.Schema.Types.ObjectId,\n`;
+      result += `${indent(level + 2)}ref: ${isSelfReference ? `"${prop.reference}"` : `"${prop.reference || ""}"`},\n`;
+    } else if (shouldExtractNestedSchema(prop)) {
+      const nestedSchemaName = `${parentPath}${capitalize(prop.name)}Schema`;
+      result += `${indent(level + 2)}type: ${nestedSchemaName},\n`;
+    } else {
+      result += `${indent(level + 2)}type: ${prop.type},\n`;
+    }
+
+    result += addValidators(prop, level + 2);
+    result += `${indent(level + 1)}}${idx < schema.length - 1 ? "," : ""}\n`;
+  });
+
+  result += `${indent(level)}}\n`;
+  return result;
+};
+
 
 const generateNestedSchema = (schema: Property[], level = 2): string => {
   let result = `{
@@ -8,7 +88,10 @@ const generateNestedSchema = (schema: Property[], level = 2): string => {
   schema.forEach((prop, idx) => {
     result += `${indent(level)}${prop.name}: {
 `;
-    result += `${indent(level + 1)}type: ${generatePropertyType(prop, level + 1)},
+    result += `${indent(level + 1)}type: ${generatePropertyType(
+      prop,
+      level + 1
+    )},
 `;
     result += addValidators(prop, level + 1);
     result += `${indent(level)}}${idx < schema.length - 1 ? "," : ""}
@@ -21,7 +104,7 @@ const generateNestedSchema = (schema: Property[], level = 2): string => {
 const generatePropertyType = (property: Property, level = 2): string => {
   if (property.type === "reference") {
     return `mongoose.Schema.Types.ObjectId`;
-  } else if (property.type === "Object" && property.schema) {
+  } else if (property.type === "Object" && Array.isArray(property.schema)) {
     return generateNestedSchema(property.schema, level + 1);
   } else if (property.type.endsWith("[]") && !property.isArray) {
     property.isArray = true;
@@ -31,8 +114,6 @@ const generatePropertyType = (property: Property, level = 2): string => {
     return property.type;
   }
 };
-
-
 
 const addValidators = (property: Property, level = 2): string => {
   let result = "";
@@ -60,21 +141,34 @@ const addValidators = (property: Property, level = 2): string => {
   return result;
 };
 
-const generateSchemaFields = (properties: Property[], level = 1): string => {
+const generateSchemaFields = (model: MongoDBModel, level = 1): string => {
+  const properties: Property[] = model.properties;
   return properties
     .map((property) => {
       const indentLevel = indent(level);
       let field = `${indentLevel}${property.name}: `;
 
       if (property.isArray) {
+        // Check if this is a nested schema that has been extracted
+        if (shouldExtractNestedSchema(property)) {
+          const schemaName = `${property.name.charAt(0).toUpperCase() + property.name.slice(1)}Schema`;
+          field += `[${schemaName}]`;
+          return field;
+        }
+        
         field += `[
 ${indent(level + 1)}{
 `;
         if (property.type === "reference") {
+          const isSelfReference = property.reference === model.name;
           field += `${indent(level + 2)}type: mongoose.Schema.Types.ObjectId,
-${indent(level + 2)}ref: ${property.reference},
+${indent(level + 2)}ref: ${
+            isSelfReference
+              ? `"${property.reference}"`
+              : property.reference
+          },
 `;
-        } else if (property.type === "Object" && property.schema) {
+        } else if (property.type === "Object" && Array.isArray(property.schema)) {
           field += `${indent(level + 2)}type: ${generateNestedSchema(
             property.schema,
             level + 2
@@ -88,24 +182,29 @@ ${indent(level + 2)}ref: ${property.reference},
         field += `${indent(level + 1)}}
 ${indentLevel}]`;
       } else {
-        field += `{
-`;
         if (property.type === "reference") {
-          field += `${indent(level + 1)}type: mongoose.Schema.Types.ObjectId,
-${indent(level + 1)}ref: ${property.reference},
+          const isSelfReference = property.reference === model.name;
+          field += `{
+${indent(level + 1)}type: mongoose.Schema.Types.ObjectId,
+${indent(level + 1)}ref: ${
+            isSelfReference
+              ? `"${property.reference}"`
+              : property.reference
+          },
 `;
-        } else if (property.type === "Object" && property.schema) {
-          field += `${indent(level + 1)}type: ${generateNestedSchema(
-            property.schema,
-            level + 1
-          )},
-`;
+          field += addValidators(property, level + 1);
+          field += `${indentLevel}}`;
+        } else if (shouldExtractNestedSchema(property)) {
+          // Use the extracted schema
+          const schemaName = `${property.name.charAt(0).toUpperCase() + property.name.slice(1)}Schema`;
+          field += schemaName;
         } else {
-          field += `${indent(level + 1)}type: ${property.type},
+          field += `{
+${indent(level + 1)}type: ${property.type},
 `;
+          field += addValidators(property, level + 1);
+          field += `${indentLevel}}`;
         }
-        field += addValidators(property, level + 1);
-        field += `${indentLevel}}`;
       }
       return field;
     })
@@ -113,34 +212,40 @@ ${indent(level + 1)}ref: ${property.reference},
 };
 
 const generateSchemaCode = (MongoDBModel: MongoDBModel): string => {
-  let code = `const ${MongoDBModel.name}Schema: mongoose.Schema<${MongoDBModel.name}I> = new mongoose.Schema<${MongoDBModel.name}I>({
+  // First generate any extracted nested schemas
+  const extractedSchemas = generateExtractedSchemas(MongoDBModel);
+  
+  let code = extractedSchemas;
+  code += `const ${MongoDBModel.name}Schema = new Schema<${MongoDBModel.name}I>(
+  {
 `;
-  code += generateSchemaFields(MongoDBModel.properties, 1);
+  code += generateSchemaFields(MongoDBModel, 2);
   code += `
-}`;
-  code += `);
+  },
+  { timestamps: true } // Optional: adds createdAt and updatedAt fields
+);
 `;
   return code;
 };
 
-
-
-
-
-
 const generateImportsCode = (MongoDBModel: MongoDBModel): string => {
   const references = new Set(
     MongoDBModel.properties
-      .filter((p) => p.type === "reference" && p.reference)
+      .filter((p) => p.type === "reference" && p.reference && p.reference !== MongoDBModel.name)
       .map((p) => p.reference!)
   );
+  
+  if (references.size === 0) {
+    return "";
+  }
+  
   return Array.from(references)
     .map((ref) => `import ${ref} from './${ref}';`)
     .join("\n");
 };
 
 export const generateModelCode = (MongoDBModel: MongoDBModel): string => {
-  let code = `import mongoose from 'mongoose';
+  let code = `import mongoose, { Schema, model } from "mongoose";
 
 import { ${MongoDBModel.name}I } from '../interfaces/${MongoDBModel.name}';
 `;
@@ -148,14 +253,8 @@ import { ${MongoDBModel.name}I } from '../interfaces/${MongoDBModel.name}';
   code += `
 
 `;
-  code += `
-`;
   code += generateSchemaCode(MongoDBModel);
   code += `
-export default mongoose.MongoDBModel('${MongoDBModel.name}', ${MongoDBModel.name}Schema);`;
+export default model<${MongoDBModel.name}I>("${MongoDBModel.name}", ${MongoDBModel.name}Schema);`;
   return code;
 };
-
-// Enhanced dummy models with complex data structures
-
-

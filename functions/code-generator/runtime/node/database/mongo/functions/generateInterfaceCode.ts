@@ -1,4 +1,5 @@
-import { MongoDBModel,Property } from "../interfaces/MongoDBModel";
+import { MongoDBModel } from "../interfaces/MongoDBModel";
+import { Property } from "../../../interfaces/Model";
 
 const indent = (level: number) => "    ".repeat(level);
 

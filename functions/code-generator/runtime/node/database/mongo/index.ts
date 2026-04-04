@@ -197,5 +197,5 @@ const testcase = [
 ];
 
 const mdbGenerator = new MongoDBCodeGenerator();
-mdbGenerator.generateSourceCode(testcase)
-
+mdbGenerator.generateSourceCode(testcase,"test")
+mdbGenerator.writeFilesToDiskForTesting(testcase);

@@ -1,19 +1,61 @@
-// WorkSpaceCanvas component
+"use client";
 import React from 'react';
-import { Grid } from 'lucide-react';
+import {
+  ReactFlow,
+  Controls,
+  Panel,
+  type NodeOrigin,
+  ConnectionLineType,
+  MiniMap,
+  Background
+} from '@xyflow/react';
+ 
+// Import React Flow styles
+import '@xyflow/react/dist/style.css';
+import { useFlow } from '@/context/FlowContext';
+import CustomNode from '../flow/CustomNode';
+ 
+// Node origin to be in the center of a node
+const nodeOrigin: NodeOrigin = [0.5, 0.5];
+const connectionLineStyle = { stroke: '#F6AD55', strokeWidth: 3 };
+const defaultEdgeOptions = { style: connectionLineStyle, type: 'mindmap' };
 
-const WorkSpaceCanvas = () => {
+// Define the node types
+const nodeTypes = {
+  custom: CustomNode
+};
+ 
+function WorkSpaceCanvas() {
+  const { nodes, edges, onNodesChange, onEdgesChange, addNode } = useFlow();
+ 
   return (
-    <div className="h-full w-full flex flex-col items-center justify-center bg-gray-50 p-6">
-      <div className="w-full h-full bg-white rounded-lg border border-gray-200 shadow-sm flex items-center justify-center">
-        <div className="text-center text-gray-400 flex flex-col items-center">
-          <Grid size={48} className="mb-2 opacity-50" />
-          <p className="text-sm">Canvas Area</p>
-          <p className="text-xs mt-1">Drag and drop elements here</p>
-        </div>
-      </div>
+    <div className="h-screen w-full">
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        nodeOrigin={nodeOrigin}
+        defaultEdgeOptions={defaultEdgeOptions}
+        connectionLineStyle={connectionLineStyle}
+        connectionLineType={ConnectionLineType.Straight}
+        nodeTypes={nodeTypes}
+        fitView
+      >
+        <Controls showInteractive={false} />
+        <MiniMap />
+        <Background color="#f8f8f8" gap={16} />
+        <Panel position="top-right">
+          <button 
+            onClick={addNode} 
+            className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded"
+          >
+            Add Node
+          </button>
+        </Panel>
+      </ReactFlow>
     </div>
   );
-};
-
+}
+ 
 export default WorkSpaceCanvas;

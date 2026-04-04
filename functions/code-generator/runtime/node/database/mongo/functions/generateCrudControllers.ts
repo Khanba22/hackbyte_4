@@ -1,6 +1,6 @@
 import { MongoDBModel } from "../interfaces/MongoDBModel";
 
-const typeToTypeMap = {
+const typeToTypeMap:Record<string,string> = {
   String: "string",
   Number: "number",
   Boolean: "boolean",
@@ -16,7 +16,8 @@ const generateRequestValidation = (MongoDBModel: MongoDBModel): string => {
 
   res += `const validateRequestBody = (body: Request['body']) => {\n`;
   res += `  const errors: Record<string, string> = {};\n`;
-  res += `  let isValid = true;\n`;
+  res += `  let isValid = true;\n\n`;
+
   res += `  const requiredFields = [\n`;
   MongoDBModel.properties.forEach((property) => {
     if (property.required) {
@@ -42,20 +43,35 @@ const generateRequestValidation = (MongoDBModel: MongoDBModel): string => {
   res += `  ];\n\n`;
 
   res += `  valueToTypeMap.forEach(({ field, type, isArray }) => {\n`;
-  res += `    if (type === "mongoose.Schema.Types.ObjectId") {\n`;
-  res += `      if (body[field] && !mongoose.Types.ObjectId.isValid(body[field])) {\n`;
-  res += `        errors[field] = \`\${field} must be a valid ObjectId\`;\n`;
-  res += `        isValid = false;\n`;
-  res += `      }\n`;
-  res += `    } else if (body[field]) {\n`;
-  res += `      if (isArray) {\n`;
-  res += `        if (!Array.isArray(body[field])) {\n`;
+  res += `    const value = body[field];\n`;
+  res += `    if (value !== undefined) {\n`;
+  res += `      if (type === "mongoose.Schema.Types.ObjectId") {\n`;
+  res += `        if (isArray) {\n`;
+  res += `          if (!Array.isArray(value)) {\n`;
+  res += `            errors[field] = \`\${field} must be an array of ObjectIds\`;\n`;
+  res += `            isValid = false;\n`;
+  res += `          } else {\n`;
+  res += `            value.forEach((id: string) => {\n`;
+  res += `              if (!mongoose.Types.ObjectId.isValid(id)) {\n`;
+  res += `                errors[field] = \`\${field} contains invalid ObjectId\`;\n`;
+  res += `                isValid = false;\n`;
+  res += `              }\n`;
+  res += `            });\n`;
+  res += `          }\n`;
+  res += `        } else {\n`;
+  res += `          if (!mongoose.Types.ObjectId.isValid(value)) {\n`;
+  res += `            errors[field] = \`\${field} must be a valid ObjectId\`;\n`;
+  res += `            isValid = false;\n`;
+  res += `          }\n`;
+  res += `        }\n`;
+  res += `      } else {\n`;
+  res += `        if (isArray && !Array.isArray(value)) {\n`;
   res += `          errors[field] = \`\${field} must be an array\`;\n`;
   res += `          isValid = false;\n`;
+  res += `        } else if (!isArray && typeof value !== type) {\n`;
+  res += `          errors[field] = \`\${field} must be a \${type}\`;\n`;
+  res += `          isValid = false;\n`;
   res += `        }\n`;
-  res += `      } else if (typeof body[field] !== type) {\n`;
-  res += `        errors[field] = \`\${field} must be a \${type}\`;\n`;
-  res += `        isValid = false;\n`;
   res += `      }\n`;
   res += `    }\n`;
   res += `  });\n\n`;
@@ -85,8 +101,12 @@ export const create${MongoDBModel.name} = async (req: Request, res: Response) =>
     const new${MongoDBModel.name} = new ${MongoDBModel.name}(req.body);
     const saved${MongoDBModel.name} = await new${MongoDBModel.name}.save();
     res.status(201).json(saved${MongoDBModel.name});
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+  } catch (error:unknown) {
+    if(error instanceof Error) {
+      res.status(500).json({ message: error.message });
+    } else {
+      res.status(500).json({ message: 'An unknown error occurred' });
+    }
   }
 };
 
@@ -96,8 +116,12 @@ export const get${MongoDBModel.name} = async (req: Request, res: Response) => {
     const item = await ${MongoDBModel.name}.findById(req.params.id);
     if (!item) return res.status(404).json({ message: '${MongoDBModel.name} not found' });
     res.status(200).json(item);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+  } catch (error:unknown) {
+    if(error instanceof Error) {
+      res.status(500).json({ message: error.message });
+    } else {
+      res.status(500).json({ message: 'An unknown error occurred' });
+    }
   }
 };
 
@@ -110,8 +134,12 @@ export const update${MongoDBModel.name} = async (req: Request, res: Response) =>
     const updated = await ${MongoDBModel.name}.findByIdAndUpdate(req.params.id, req.body, { new: true });
     if (!updated) return res.status(404).json({ message: '${MongoDBModel.name} not found' });
     res.status(200).json(updated);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+  } catch (error:unknown) {
+    if(error instanceof Error) {
+      res.status(500).json({ message: error.message });
+    } else {
+      res.status(500).json({ message: 'An unknown error occurred' });
+    }
   }
 };
 
@@ -121,8 +149,12 @@ export const delete${MongoDBModel.name} = async (req: Request, res: Response) =>
     const deleted = await ${MongoDBModel.name}.findByIdAndDelete(req.params.id);
     if (!deleted) return res.status(404).json({ message: '${MongoDBModel.name} not found' });
     res.status(200).json({ message: 'Deleted successfully' });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+  } catch (error:unknown) {
+    if(error instanceof Error) {
+      res.status(500).json({ message: error.message });
+    } else {
+      res.status(500).json({ message: 'An unknown error occurred' });
+    }
   }
 };
 
@@ -131,8 +163,12 @@ export const getAll${MongoDBModel.name} = async (_req: Request, res: Response) =
   try {
     const items = await ${MongoDBModel.name}.find();
     res.status(200).json(items);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+  } catch (error:unknown) {
+    if(error instanceof Error) {
+      res.status(500).json({ message: error.message });
+    } else {
+      res.status(500).json({ message: 'An unknown error occurred' });
+    }
   }
 };
 `;
