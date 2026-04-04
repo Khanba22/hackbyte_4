@@ -1,6 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
+/output
 /node_modules
 /.pnp
 .pnp.*
@@ -9,9 +10,17 @@
 !.yarn/plugins
 !.yarn/releases
 !.yarn/versions
+/codeGenerator/output
+/codeGenerator/node_modules
+/codeGenerator/package.json
+/codeGenerator/dist
 
+*.env
 # testing
 /coverage
+/codeGenerator/node_modules
+/codeGenerator/dist
+/codeGenerator/output
 
 # next.js
 /.next/

@@ -1,0 +1,33 @@
+import { Request, Response, NextFunction } from 'express';
+import multer from 'multer';
+import { uploadFile } from '../services/fileService';
+const upload = multer({ storage: multer.memoryStorage() });
+
+export const fileUploadMiddleware = [
+  upload.any(),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const files = req.files as Express.Multer.File[];
+
+      const fileMap: Record<string, string | string[]> = {};
+
+      for (const file of files) {
+        const uri = await uploadFile(file);
+
+        if (file.fieldname in fileMap) {
+          const current = fileMap[file.fieldname];
+          fileMap[file.fieldname] = Array.isArray(current) ? [...current, uri] : [current as string, uri];
+        } else {
+          fileMap[file.fieldname] = uri;
+        }
+      }
+      for (const key of Object.keys(fileMap)) {
+        req.body[key] = fileMap[key];
+      }
+      next();
+    } catch (err) {
+      console.error('File upload error:', err);
+      res.status(500).json({ error: 'File upload failed' });
+    }
+  }
+];
