@@ -10,10 +10,10 @@ export interface NodeData {
   properties: Property[];
   allModels?: unknown[];
   updateNodeName?: (nodeId: string, name: string) => void;
-  addProperty?: (name:string,type:string) => void;
-  addEdge?: (sourceId: string, targetModelName: string) => void;
+  addProperty?: (name:string,type:string,reference:string) => void;
+  addEdge?: (sourceId: string, property: string) => void;
   removeProperty?: (name: string) => void;
-  updateProperty?: (name: string, type: string) => void;
+  updateProperty?: (nodeId:string,newProperty:Property[]) => void;
   removeEdge?: (sourceId: string, targetModelName: string) => void;
   position?: XYPosition;
   data?: unknown;

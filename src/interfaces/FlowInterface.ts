@@ -13,7 +13,7 @@ export interface FlowInterface {
   onEdgesChange: OnEdgesChange;
   addNode: () => void;
   removeNode: (id: string) => string;
-  addEdge: (from: string, to: string) => void;
+  addEdge: (from: string, to: string, property?: string) => void;
   removeEdge: (id: string) => string;
   onConnect?: (params: Connection) => void;
 }

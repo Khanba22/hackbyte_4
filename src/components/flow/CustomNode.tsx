@@ -1,8 +1,16 @@
-import React, { useState } from "react";
+"use client";
+import React, {  useState } from "react";
 import { Handle, Position } from "@xyflow/react";
-import { Plus, ChevronDown, ChevronUp, X } from "lucide-react";
-import { Property } from "@/interfaces/Property";
+import {
+  Plus,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
 import { NodeData } from "@/interfaces/NodeData";
+import { useFlow } from "@/context/FlowContext";
+import { Property } from "@/interfaces/Property";
+import PropertyView from "./PropertyView";
+
 
 interface CustomNodeProps {
   id: string;
@@ -10,12 +18,13 @@ interface CustomNodeProps {
 }
 
 const CustomNode: React.FC<CustomNodeProps> = ({ id, data }) => {
-  const [isExpanded, setIsExpanded] = useState<boolean>(true);
-  const [newPropertyName, setNewPropertyName] = useState<string>("");
-  const [newPropertyType, setNewPropertyType] = useState<string>("String");
-  const [isSelectOpen, setIsSelectOpen] = useState<boolean>(false);
-  console.log("CustomNode data:", data);
-  // Possible MongoDB data types
+  const { nodes, addEdge } = useFlow();
+  const [isExpanded, setIsExpanded] = useState(true);
+  const [newPropertyName, setNewPropertyName] = useState("");
+  const [newPropertyType, setNewPropertyType] = useState("String");
+  const [newReference, setNewReference] = useState("");
+  const [isAddingProperty, setIsAddingProperty] = useState(false);
+
   const dataTypes = [
     "String",
     "Number",
@@ -29,133 +38,153 @@ const CustomNode: React.FC<CustomNodeProps> = ({ id, data }) => {
   ];
 
   const handleAddProperty = () => {
-    if (newPropertyName.trim() && data.addProperty) {
-      const newProperty: Property = {
-        name: newPropertyName.trim(),
-        type: newPropertyType,
-      };
-      data.addProperty(newProperty.name as string, newProperty.type);
-      setNewPropertyName("");
-      setNewPropertyType("String");
+    if (!newPropertyName.trim()) return;
+    const newProp: Property = {
+      name: newPropertyName.trim(),
+      type: newPropertyType,
+      reference: newPropertyType === "ObjectId" ? newReference : "",
+    };
+    console.log(newProp)
+    if (newProp.type === "ObjectId") {
+      const node = nodes.find((node) => node.data.name == newProp.reference);
+      addEdge(id,node?.id as string,newProp.name);
     }
-  };
-
-  const handleDeleteProperty = (propertyName:string)=>{
-    if (data.removeProperty) {
-      data.removeProperty(propertyName);
-    }
-  }
-
-  const toggleExpanded = () => {
-    setIsExpanded(!isExpanded);
+    data.addProperty?.(
+      newProp.name as string,
+      newProp.type,
+      newProp.reference as string
+    );
+    setNewPropertyName("");
+    setNewPropertyType("String");
+    setNewReference("");
+    setIsAddingProperty(false);
   };
 
   return (
-    <div className="bg-white border-2 border-gray-300 rounded-md shadow-md w-64">
-      {/* Handles for connections */}
+    <div className="bg-white border border-gray-200 rounded-lg shadow-md w-84 relative transition-all duration-300 hover:shadow-lg">
+      {/* Main node handles (general connection points) */}
       <Handle
         type="target"
         position={Position.Left}
-        style={{ background: "#64748b" }}
+        style={{ background: "#3b82f6", border: "2px solid white" }}
+        className="w-3 h-3 -translate-x-1.5"
       />
       <Handle
         type="source"
         position={Position.Right}
-        style={{ background: "#64748b" }}
+        style={{ background: "#3b82f6", border: "2px solid white" }}
+        className="w-3 h-3 translate-x-1.5"
+      />
+
+      {/* Center target handle for receiving connections */}
+      <Handle
+        id={`${id}-target-center`}
+        type="target"
+        position={Position.Top}
+        style={{
+          background: "#3b82f6",
+          border: "2px solid white",
+          top: "50%",
+          left: "50%",
+          transform: "translate(-50%, -50%)",
+        }}
+        className="w-3 h-3 opacity-0"
       />
 
       {/* Header */}
-      <div className="bg-blue-500 p-2 text-white flex justify-between items-center">
+      <div className="bg-gradient-to-r from-blue-600 to-blue-500 p-3 text-white rounded-t-lg flex justify-between items-center">
         <input
-          type="text"
           value={data.name || ""}
-          onChange={(e) =>
-            data.updateNodeName && data.updateNodeName(id, e.target.value)
-          }
+          onChange={(e) => data.updateNodeName?.(id, e.target.value)}
           placeholder="Model Name"
-          className="bg-transparent border-b border-white text-white placeholder-blue-100 outline-none text-sm w-3/4"
+          className="bg-transparent border-b border-blue-300 text-white placeholder-blue-200 text-sm w-3/4 outline-none focus:border-white px-1 py-0.5"
         />
         <button
-          onClick={toggleExpanded}
-          className="text-white p-1 rounded-full"
+          onClick={() => setIsExpanded(!isExpanded)}
+          className="p-1 hover:bg-blue-700 rounded-full transition-colors duration-200"
         >
-          {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
         </button>
       </div>
 
-      {/* Properties section */}
+      {/* Body */}
       {isExpanded && (
-        <div className="p-2">
-          <div className="text-xs font-bold mb-2 text-gray-600">Properties</div>
-
-          {/* Property list */}
-          <div className="max-h-40 overflow-y-auto">
-            {data.properties?.map((property, index) => (
-              <div
-                key={index}
-                className="flex justify-between items-center text-xs mb-1 p-1 border-b border-gray-100"
-              >
-                <span className="font-medium flex-1">{property.name}</span>
-                <div className="flex items-center space-x-3">
-                  <span className="text-gray-500">{property.type}</span>
-                  <X onClick={()=>handleDeleteProperty(property.name as string)} className="h-[10px] w-[10px] cursor-pointer" />
-                </div>
-              </div>
-            ))}
-
-            {data.properties?.length === 0 && (
-              <div className="text-xs text-gray-400 italic">
-                No properties defined
-              </div>
-            )}
+        <div className="p-3">
+          <div className="flex justify-between items-center mb-3">
+            <div className="text-sm font-medium text-gray-700">Properties</div>
+            <button
+              onClick={() => setIsAddingProperty(!isAddingProperty)}
+              className="text-xs py-1 px-2 bg-blue-500 hover:bg-blue-600 text-white rounded-full flex items-center justify-center transition-colors duration-200"
+            >
+              <Plus size={12} className="mr-1" /> Add Property
+            </button>
           </div>
 
-          {/* Add new property form */}
-          <div className="mt-2 pt-2 border-t border-gray-200">
-            <div className="flex mb-1">
+          {/* Property listing */}
+          <PropertyView
+            properties={data.properties}
+            nodeId={id}
+            handleUpdateProperty={(p) => {
+              const properties = data.properties.map((property) => {
+                if (p.name == property.name) {
+                  return p;
+                }
+                return property;
+              });
+              data.updateProperty?.(id, properties);
+            }}
+            handleDeleteProperty={(name) => data.removeProperty?.(name)}
+          />
+
+          {/* Add property form */}
+          {isAddingProperty && (
+            <div className="mt-3 pt-3 border-t border-gray-200 bg-gray-50 p-3 rounded-lg">
+              <div className="text-xs font-medium text-gray-700 mb-2">
+                New Property
+              </div>
               <input
-                type="text"
                 value={newPropertyName}
                 onChange={(e) => setNewPropertyName(e.target.value)}
                 placeholder="Property name"
-                className="flex-1 text-xs p-1 border border-gray-300 rounded-l outline-none"
+                className="text-xs p-2 border border-gray-200 rounded-md w-full mb-2 focus:ring-2 focus:ring-blue-100 focus:border-blue-400 outline-none"
               />
-              <div className="relative">
-                <button
-                  onClick={() => setIsSelectOpen(!isSelectOpen)}
-                  className="text-xs p-1 border border-l-0 border-gray-300 bg-gray-50 rounded-r w-20 flex justify-between items-center"
+              <select
+                value={newPropertyType}
+                onChange={(e) => setNewPropertyType(e.target.value)}
+                className="text-xs p-2 border border-gray-200 rounded-md w-full mb-2 focus:ring-2 focus:ring-blue-100 focus:border-blue-400 outline-none"
+              >
+                {dataTypes.map((type) => (
+                  <option key={type}>{type}</option>
+                ))}
+              </select>
+              {newPropertyType === "ObjectId" && (
+                <select
+                  value={newReference}
+                  onChange={(e) => setNewReference(e.target.value)}
+                  className="text-xs p-2 border border-gray-200 rounded-md w-full mb-2 focus:ring-2 focus:ring-blue-100 focus:border-blue-400 outline-none"
                 >
-                  <span>{newPropertyType}</span>
-                  <ChevronDown size={12} />
+                  <option value="">Select Reference</option>
+                  {nodes.map((node) => (
+                    <option key={node.id}>{node.data.name}</option>
+                  ))}
+                </select>
+              )}
+              <div className="flex space-x-2 mt-2">
+                <button
+                  onClick={handleAddProperty}
+                  className="flex-1 text-xs py-1.5 px-3 bg-green-500 hover:bg-green-600 text-white rounded-md flex items-center justify-center transition-colors duration-200"
+                >
+                  <Plus size={12} className="mr-1" /> Add
                 </button>
-                {isSelectOpen && (
-                  <div className="absolute right-0 top-full mt-1 bg-white border border-gray-300 rounded shadow-md z-10 w-32">
-                    <div className="max-h-32 overflow-y-auto">
-                      {dataTypes.map((type) => (
-                        <div
-                          key={type}
-                          className="text-xs p-1 hover:bg-gray-100 cursor-pointer"
-                          onClick={() => {
-                            setNewPropertyType(type);
-                            setIsSelectOpen(false);
-                          }}
-                        >
-                          {type}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                <button
+                  onClick={() => setIsAddingProperty(false)}
+                  className="flex-1 text-xs py-1.5 px-3 bg-gray-300 hover:bg-gray-400 text-gray-700 rounded-md transition-colors duration-200"
+                >
+                  Cancel
+                </button>
               </div>
             </div>
-            <button
-              onClick={handleAddProperty}
-              className="bg-green-500 text-white text-xs py-1 px-2 rounded w-full flex items-center justify-center mt-1"
-            >
-              <Plus size={12} className="mr-1" />
-              Add Property
-            </button>
-          </div>
+          )}
         </div>
       )}
     </div>

@@ -7,6 +7,8 @@ export interface Property {
   min?: number;
   max?: number;
   default?: unknown;
+  minLength?:number;
+  maxLength?:number;
   match?: string;
   enum?: string[];
   reference?: string;

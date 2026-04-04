@@ -18,7 +18,7 @@ import CustomNode from '../flow/CustomNode';
 // Node origin to be in the center of a node
 const nodeOrigin: NodeOrigin = [0.5, 0.5];
 const connectionLineStyle = { stroke: '#F6AD55', strokeWidth: 3 };
-const defaultEdgeOptions = { style: connectionLineStyle, type: 'mindmap' };
+const defaultEdgeOptions = { style: connectionLineStyle, type: 'default' };
 
 // Define the node types
 const nodeTypes = {
@@ -32,6 +32,7 @@ function WorkSpaceCanvas() {
     <div className="h-screen w-full">
       <ReactFlow
         nodes={nodes}
+
         edges={edges}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
@@ -40,11 +41,10 @@ function WorkSpaceCanvas() {
         connectionLineStyle={connectionLineStyle}
         connectionLineType={ConnectionLineType.Straight}
         nodeTypes={nodeTypes}
-        fitView
       >
         <Controls showInteractive={false} />
-        <MiniMap />
-        <Background color="#f8f8f8" gap={16} />
+        <MiniMap position="top-left" bgColor='orange' />
+        <Background color="black" gap={16} />
         <Panel position="top-right">
           <button 
             onClick={addNode} 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Undo, Redo, ZoomIn, ZoomOut, Save, Eye, Box, Trash2 } from 'lucide-react';
+import { Undo, Redo, ZoomIn, ZoomOut,  Eye, Box, Trash2 } from 'lucide-react';
 
 const WorkSpaceToolBar = () => {
   return (
